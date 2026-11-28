@@ -7,6 +7,7 @@ import BottomSheet from '@/components/bottomModal/bottomSheet';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { AiPreviewOverlay } from '@/components/ai/AiPreviewOverlay';
 import { AiLoadingIndicator } from '@/components/ai/AiLoadingIndicator';
+import { useEditorFileActions } from '@/components/editor/useEditorFileActions';
 import { useAutoSave } from '@/components/editor/useAutoSave';
 import { AiErrorToast } from '@/components/ai/AiErrorToast';
 import { AiUndoToast } from '@/components/ai/AiUndoToast';
@@ -21,7 +22,8 @@ export default function EditorScreen() {
     const { aiLoading, aiError, undoAvailable, undoApply, dismissUndo } = useAiSuggestionStore();
     const { visible: tutorialVisible, showTutorial, dismissTutorial } = useTutorial();
 
-    useAutoSave();
+    const fileActions = useEditorFileActions();
+    useAutoSave(fileActions.saveCurrentFile);
 
     useEffect(() => {
         // Warm the tutorial image cache while the user works in the editor
@@ -51,7 +53,7 @@ export default function EditorScreen() {
                     ))}
                 </View>
 
-                <BottomSheet onOpenTutorial={showTutorial} />
+                <BottomSheet onOpenTutorial={showTutorial} fileActions={fileActions} />
                 <AiPreviewOverlay />
                 <AiLoadingIndicator visible={aiLoading} />
                 <AiErrorToast message={aiError} onDismiss={() => useAiSuggestionStore.setState({ aiError: null })} />

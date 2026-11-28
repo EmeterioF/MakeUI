@@ -3,18 +3,23 @@ import { View } from 'react-native';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { BottomSheetModalComponent } from '@/components/bottomModal/bottomSheetModalComponent';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
+import type { useEditorFileActions } from '@/components/editor/useEditorFileActions';
 import BottomSheetContentAddComponent from '@/components/bottomModal/bottomSheetContentAddComponent';
 import BottomSheetContentCanvasSettings from '@/components/bottomModal/bottomSheetContentCanvasSettings';
 import BottomSheetContentEditProperties from '@/components/bottomModal/bottomSheetContentEditProperties';
 
 const SNAP_INDEX = { add: 5, canvasSettings: 5, edit: 8 } as const;
 
-export default function BottomSheet({ onOpenTutorial }: { onOpenTutorial: () => void }) {
+export default function BottomSheet({ onOpenTutorial, fileActions }: {
+    onOpenTutorial: () => void;
+    fileActions: ReturnType<typeof useEditorFileActions>;
+}) {
     const sheetRef = useRef<BottomSheetModal>(null);
     const [activeSheet, setActiveSheet] = useState<'add' | 'canvasSettings'>('add');
 
     const selectedID = useComponentNodeStore((s) => s.selectedID);
     const selectNode = useComponentNodeStore((s) => s.selectNode);
+    const duplicateNode = useComponentNodeStore((s) => s.duplicateNode);
     const deleteNode = useComponentNodeStore((s) => s.deleteNode);
 
     const view = selectedID ? 'edit' : activeSheet;
@@ -30,7 +35,7 @@ export default function BottomSheet({ onOpenTutorial }: { onOpenTutorial: () => 
         if (contentView !== view) {
             sheetRef.current?.dismiss();
         }
-    }, [view]);
+    }, [contentView, view]);
 
     const handleDismiss = useCallback(() => {
         const target = viewRef.current;
@@ -42,6 +47,9 @@ export default function BottomSheet({ onOpenTutorial }: { onOpenTutorial: () => 
     }, []);
 
     const handleBack = () => selectNode(null);
+    const handleDuplicate = () => {
+        if (selectedID) duplicateNode(selectedID);
+    };
     const handleDelete = () => deleteNode(selectedID);
     const handleOpenCanvasSettings = () => setActiveSheet('canvasSettings');
     const handleCanvasSettingsBack = () => setActiveSheet('add');
@@ -50,13 +58,21 @@ export default function BottomSheet({ onOpenTutorial }: { onOpenTutorial: () => 
         <View>
             <BottomSheetModalComponent ref={sheetRef} index={SNAP_INDEX[contentView]} onDismiss={handleDismiss}>
                 {contentView === 'edit' && (
-                    <BottomSheetContentEditProperties onBack={handleBack} onDelete={handleDelete} />
+                    <BottomSheetContentEditProperties
+                        onBack={handleBack}
+                        onDelete={handleDelete}
+                        onDuplicate={handleDuplicate}
+                    />
                 )}
                 {contentView === 'canvasSettings' && (
                     <BottomSheetContentCanvasSettings onBack={handleCanvasSettingsBack} />
                 )}
                 {contentView === 'add' && (
-                    <BottomSheetContentAddComponent onOpenCanvasSettings={handleOpenCanvasSettings} onOpenTutorial={onOpenTutorial} />
+                    <BottomSheetContentAddComponent
+                        fileActions={fileActions}
+                        onOpenCanvasSettings={handleOpenCanvasSettings}
+                        onOpenTutorial={onOpenTutorial}
+                    />
                 )}
             </BottomSheetModalComponent>
         </View>

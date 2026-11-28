@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import ColorPicker, { Panel1, Swatches } from 'reanimated-color-picker';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
 
@@ -10,10 +11,11 @@ type ColorPickerInputProps = {
 
 export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
     const [showPicker, setShowPicker] = useState(false);
-    const [draftColor, setDraftColor] = useState(value || '#FFFFFF');
+    const initialColor = value || '#FFFFFF';
+    const draftColor = useRef(initialColor);
 
     const openPicker = () => {
-        setDraftColor(value || '#FFFFFF');
+        draftColor.current = initialColor;
         setShowPicker(true);
     };
 
@@ -27,8 +29,14 @@ export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
             </Pressable>
 
             <Modal visible={showPicker} transparent animationType="fade" onRequestClose={() => setShowPicker(false)}>
-                <Pressable style={styles.colorPickerOverlay} onPress={() => setShowPicker(false)}>
-                    <Pressable style={styles.colorPickerContainer} onPress={() => {}}>
+                <GestureHandlerRootView style={styles.colorPickerOverlay}>
+                    <Pressable
+                        style={StyleSheet.absoluteFill}
+                        accessibilityRole="button"
+                        accessibilityLabel="Dismiss color picker"
+                        onPress={() => setShowPicker(false)}
+                    />
+                    <View style={styles.colorPickerContainer} accessibilityViewIsModal>
                         <View style={styles.colorPickerHeader}>
                             <Text style={styles.colorPickerTitle}>Pick a Color</Text>
                             <Pressable onPress={() => setShowPicker(false)}>
@@ -36,15 +44,15 @@ export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
                             </Pressable>
                         </View>
 
-                        <ColorPicker
-                            value={draftColor}
-                            onChangeJS={({ hex }) => {
-                                setDraftColor(hex);
-                            }}
-                        >
-                            <Panel1 />
-                            <Swatches />
-                        </ColorPicker>
+                        {showPicker && (
+                            <ColorPicker
+                                value={initialColor}
+                                onChangeJS={({ hex }) => { draftColor.current = hex; }}
+                            >
+                                <Panel1 />
+                                <Swatches />
+                            </ColorPicker>
+                        )}
 
                         <View style={[styles.stepContainer, { justifyContent: 'flex-end', marginTop: 12 }]}>
                             <Pressable style={styles.buttonSecondary} onPress={() => setShowPicker(false)}>
@@ -53,15 +61,15 @@ export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
                             <Pressable
                                 style={styles.buttonDanger}
                                 onPress={() => {
-                                    onChange(draftColor);
+                                    onChange(draftColor.current);
                                     setShowPicker(false);
                                 }}
                             >
                                 <Text style={styles.buttonText}>Apply</Text>
                             </Pressable>
                         </View>
-                    </Pressable>
-                </Pressable>
+                    </View>
+                </GestureHandlerRootView>
             </Modal>
         </>
     );

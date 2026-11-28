@@ -73,6 +73,7 @@ export interface CanvasConfig {
 }
 
 export interface CanvasState {
+    fileSession: number;
     currentFileId: number | null;
     currentFileName: string;
     currentProjectId: number | null;
@@ -97,6 +98,7 @@ export interface CanvasState {
     selectNode: (id: string | null) => void;
     selectParentNode: (id: string) => void;
     addNode: (node: Omit<ComponentNode, 'id'>) => void;
+    duplicateNode: (id: string) => void;
     deleteNode: (id: string | null) => void;
     editNode: (id: string, updates: Partial<Omit<ComponentNode, 'id'>>) => void;
     updateNodeLayout: (id: string, rect: Rect) => void;

@@ -9,9 +9,10 @@ import { PropertyFieldInput } from '@/components/bottomModal/editProperties/Prop
 type Props = {
     onBack: () => void;
     onDelete: () => void;
+    onDuplicate: () => void;
 };
 
-export default function BottomSheetContentEditProperties({ onBack, onDelete }: Props) {
+export default function BottomSheetContentEditProperties({ onBack, onDelete, onDuplicate }: Props) {
     const [selectedHeader, setSelectedHeader] = useState('Layout');
     const { selectedNode, getValue, handleChange, stepValue } = usePropertyEditor();
 
@@ -36,12 +37,15 @@ export default function BottomSheetContentEditProperties({ onBack, onDelete }: P
     if (!selectedNode) return <View style={styles.scrollContent} />;
 
     return (
-        <BottomSheetScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <BottomSheetScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.scrollContent}>
             <View style={styles.actionContainer}>
                 <Pressable onPress={onBack} style={styles.buttonSecondary}>
                     <Text style={styles.buttonText}>← BACK</Text>
                 </Pressable>
-                <Pressable onPress={onDelete} style={styles.buttonDanger}>
+                <Pressable accessibilityRole="button" onPress={onDuplicate} style={styles.buttonSecondary}>
+                    <Text style={styles.buttonText}>Duplicate</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Delete selected component" onPress={onDelete} style={styles.buttonDanger}>
                     <Text style={styles.buttonTextDanger}>DEL</Text>
                 </Pressable>
             </View>

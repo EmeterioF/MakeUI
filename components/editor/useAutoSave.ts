@@ -1,63 +1,45 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { useComponentNodeStore } from '@/editor/componentNodeStore';
-import { useEditorFileActions } from '@/components/editor/useEditorFileActions';
+import { useComponentNodeStore, type CanvasState } from '@/editor/componentNodeStore';
 
 const DEBOUNCE_MS = 1500;
 
-export function useAutoSave() {
-    const { saveCurrentFile } = useEditorFileActions();
-    const saveRef = useRef(saveCurrentFile);
-    saveRef.current = saveCurrentFile;
-
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const mountedRef = useRef(true);
-
+export function useAutoSave(saveCurrentFile: (draft: CanvasState) => Promise<number | null>) {
     useEffect(() => {
-        mountedRef.current = true;
+        const session = useComponentNodeStore.getState().fileSession;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let pendingDraft: CanvasState | undefined;
 
-        const unsub = useComponentNodeStore.subscribe((state, prevState) => {
-            if (
-                state.componentTree !== prevState.componentTree ||
-                state.canvasConfig !== prevState.canvasConfig ||
-                state.currentFileName !== prevState.currentFileName
-            ) {
-                schedule();
+        function flush() {
+            clearTimeout(timer);
+            timer = undefined;
+            if (pendingDraft) {
+                void saveCurrentFile(pendingDraft);
+                pendingDraft = undefined;
             }
+        }
+
+        const unsubscribe = useComponentNodeStore.subscribe((state, previous) => {
+            if (state.fileSession !== session) return;
+            if (
+                state.componentTree === previous.componentTree &&
+                state.canvasConfig === previous.canvasConfig &&
+                state.currentFileName === previous.currentFileName
+            ) return;
+
+            pendingDraft = state;
+            clearTimeout(timer);
+            timer = setTimeout(flush, DEBOUNCE_MS);
+        });
+
+        const subscription = AppState.addEventListener('change', (state) => {
+            if (state === 'inactive' || state === 'background') flush();
         });
 
         return () => {
-            mountedRef.current = false;
-            unsub();
-            if (timerRef.current) {
-                clearTimeout(timerRef.current);
-                timerRef.current = null;
-                // Flush on exit: leaving the editor (system back, HOME button,
-                // any navigation) must not drop a pending rename/edit.
-                void saveRef.current();
-            }
+            unsubscribe();
+            subscription.remove();
+            flush();
         };
-    }, []);
-
-    useEffect(() => {
-        const sub = AppState.addEventListener('change', (state) => {
-            if (state.match(/inactive|background/)) {
-                if (timerRef.current) {
-                    clearTimeout(timerRef.current);
-                    timerRef.current = null;
-                }
-                saveRef.current();
-            }
-        });
-        return () => sub.remove();
-    }, []);
-
-    function schedule() {
-        if (timerRef.current) clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(() => {
-            if (!mountedRef.current) return;
-            timerRef.current = null;
-            saveRef.current();
-        }, DEBOUNCE_MS);
-    }
+    }, [saveCurrentFile]);
 }

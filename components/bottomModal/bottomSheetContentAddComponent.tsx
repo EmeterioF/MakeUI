@@ -2,19 +2,21 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { ButtonDefault, ImageDefault, ScrollViewDefault, TextDefault, ViewDefault } from '@/editor/defaultNodes';
-import { useEditorFileActions } from '@/components/editor/useEditorFileActions';
+import { cleanFileName } from '@/services/componentFileService';
+import type { useEditorFileActions } from '@/components/editor/useEditorFileActions';
 import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
 
 type Props = {
     onOpenCanvasSettings: () => void;
     onOpenTutorial: () => void;
+    fileActions: ReturnType<typeof useEditorFileActions>;
 };
 
-export default function BottomSheetContentAddComponent({ onOpenCanvasSettings, onOpenTutorial }: Props) {
+export default function BottomSheetContentAddComponent({ onOpenCanvasSettings, onOpenTutorial, fileActions }: Props) {
     const addNode = useComponentNodeStore((s) => s.addNode);
     const currentFileName = useComponentNodeStore((s) => s.currentFileName);
     const setCurrentFileName = useComponentNodeStore((s) => s.setCurrentFileName);
-    const { isSaving, saveAndGoHome, saveAndShare } = useEditorFileActions();
+    const { saveStatus, isSaving, saveAndGoHome, saveAndShare } = fileActions;
     const { fetchSuggestions, aiLoading } = useAiSuggestionStore();
 
     const addButtons = [
@@ -26,7 +28,7 @@ export default function BottomSheetContentAddComponent({ onOpenCanvasSettings, o
     ];
 
     return (
-        <BottomSheetScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+        <BottomSheetScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.container}>
 
             <View style={styles.addSection}>
                 <Text style={styles.sectionLabel}>ADD COMPONENT</Text>
@@ -49,12 +51,18 @@ export default function BottomSheetContentAddComponent({ onOpenCanvasSettings, o
                 <TextInput
                     value={currentFileName}
                     onChangeText={setCurrentFileName}
+                    onEndEditing={({ nativeEvent: { text } }) => setCurrentFileName(cleanFileName(text))}
+                    accessibilityLabel="Screen file name"
+                    returnKeyType="done"
                     placeholder="File name"
                     placeholderTextColor="#9CA3AF"
                     autoCapitalize="none"
                     autoCorrect={false}
                     style={styles.fileNameInput}
                 />
+                <Text accessibilityLiveRegion="polite" style={[styles.saveStatus, saveStatus === 'Save failed' && styles.saveError]}>
+                    {saveStatus}
+                </Text>
             </View>
 
             <View style={styles.utilityRow}>
@@ -144,11 +152,16 @@ const styles = StyleSheet.create({
         letterSpacing: 0.3,
     },
     fileRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
+        gap: 4,
+    },
+    saveStatus: {
+        color: '#6B7280',
+        fontSize: 12,
+    },
+    saveError: {
+        color: '#B91C1C',
     },
     fileNameInput: {
-        flex: 1,
         minWidth: 0,
         minHeight: 44,
         paddingHorizontal: 14,

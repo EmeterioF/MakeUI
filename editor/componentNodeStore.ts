@@ -7,6 +7,7 @@ import {
     extractNodeById,
     findNode,
     findParentId,
+    findParentAndIndex,
     addNodeToCanvas,
     updateTreeById,
     generateId
@@ -39,9 +40,19 @@ const createDefaultCanvasConfig = (): CanvasConfig => ({
     },
 });
 
+function cloneSubtree(node: ComponentNode): ComponentNode {
+    return {
+        ...node,
+        id: generateId(),
+        style: { ...node.style },
+        children: node.children?.map(cloneSubtree),
+    };
+}
+
 export const useComponentNodeStore = create<CanvasState>((set, get) => ({
     // === Active file state ===
     // The editor can point at either a saved database row or a new unsaved file.
+    fileSession: 0,
     currentFileId: null,
     currentFileName: DEFAULT_FILE_NAME,
     currentProjectId: null,
@@ -68,7 +79,8 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
 
     // Start with a clean canvas and no active database id.
     startNewFile: (projectId?: number) => {
-        set({
+        set((state) => ({
+            fileSession: state.fileSession + 1,
             currentFileId: null,
             currentFileName: DEFAULT_FILE_NAME,
             currentProjectId: projectId ?? null,
@@ -77,12 +89,13 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
             hoveredParentID: null,
             layoutBounds: {},
             canvasConfig: createDefaultCanvasConfig(),
-        });
+        }));
     },
 
     // Hydrate an existing saved file back into the editable editor state.
     loadFile: ({ id, fileName, componentTree, canvasConfig }) => {
-        set({
+        set((state) => ({
+            fileSession: state.fileSession + 1,
             currentFileId: id,
             currentFileName: fileName,
             componentTree,
@@ -90,7 +103,7 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
             selectedID: null,
             hoveredParentID: null,
             layoutBounds: {},
-        });
+        }));
     },
 
     // After a save, attach the generated database id to this editor session.
@@ -116,6 +129,24 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         const baseNode: ComponentNode = { ...node, id: generateId() };
         const newNode = addNodeToCanvas(baseNode, canvasConfig.layoutMode);
         set({ componentTree: [...componentTree, newNode], selectedID: newNode.id });
+    },
+
+    duplicateNode: (id) => {
+        set((state) => {
+            const location = findParentAndIndex(state.componentTree, id);
+            if (!location) return state;
+            const { parentId, index, siblings } = location;
+            const duplicate = cloneSubtree(siblings[index]);
+            const nextSiblings = [...siblings.slice(0, index + 1), duplicate, ...siblings.slice(index + 1)];
+            const componentTree = parentId === null
+                ? nextSiblings
+                : updateTreeById(state.componentTree, parentId, (parent) => ({
+                    ...parent,
+                    children: nextSiblings,
+                }))[0];
+
+            return { componentTree, selectedID: duplicate.id };
+        });
     },
 
     // Delete node by id (including its subtree), then clear selection if deleted node was selected.

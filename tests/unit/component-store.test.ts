@@ -115,6 +115,45 @@ describe('selection', () => {
   })
 })
 
+describe('duplicateNode', () => {
+  it('inserts and selects a copy immediately after the original root node', () => {
+    const original = text('first')
+    const next = text('next')
+    store.setState({ componentTree: [original, next] })
+
+    store.getState().duplicateNode(original.id)
+
+    const { componentTree, selectedID } = store.getState()
+    const copy = componentTree[1]
+    expect(componentTree[0]).toBe(original)
+    expect(componentTree[2]).toBe(next)
+    expect(selectedID).toBe(copy.id)
+    expect(copy.id).not.toBe(original.id)
+    expect(copy.content).toBe(original.content)
+  })
+
+  it('keeps a copied subtree under the same parent and assigns independent IDs and styles', () => {
+    const label = { ...text('label'), style: { fontSize: 22 } }
+    const original = view('group', [label])
+    const sibling = text('sibling')
+    store.setState({ componentTree: [view('parent', [original, sibling])] })
+
+    store.getState().duplicateNode(original.id)
+
+    const [parent] = store.getState().componentTree
+    const [unchanged, copy, following] = parent.children!
+    const [copyLabel] = copy.children!
+    expect(unchanged).toBe(original)
+    expect(following).toBe(sibling)
+    expect(new Set([original.id, label.id, copy.id, copyLabel.id]).size).toBe(4)
+    expect(copyLabel.style).toEqual(label.style)
+    expect(copyLabel.style).not.toBe(label.style)
+
+    store.getState().editNode(copyLabel.id, { style: { fontSize: 18 } })
+    expect(store.getState().componentTree[0].children![0].children![0].style.fontSize).toBe(22)
+  })
+})
+
 describe('deleteNode', () => {
   it('removes the subtree and clears the selection when it was selected', () => {
     store.setState({ componentTree: [view('a', [text('a1')])], selectedID: 'a' })
