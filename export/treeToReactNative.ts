@@ -5,9 +5,39 @@ type RenderResult = {
     styleLines: string[];
 };
 
+type RenderContext = {
+    counters: Record<string, number>;
+    usesImagePlaceholder: boolean;
+};
+
 const INDENT = '    ';
 
 const indent = (depth: number): string => INDENT.repeat(depth);
+
+// Paths come from the picker as file:// URIs; the student has to move the file
+// into their project assets and point at it, so we emit a placeholder + TODO.
+const IMAGE_URI_PLACEHOLDER = 'YOUR_IMAGE_URL';
+
+// These are component props in React Native, not style properties. Emitting
+// them inside StyleSheet.create produces styles React Native silently ignores.
+const NON_STYLE_KEYS = new Set([
+    'layoutMode',
+    'horizontal',
+    'showsVerticalScrollIndicator',
+    'showsHorizontalScrollIndicator',
+    'bounces',
+    'nestedScrollEnabled',
+]);
+
+// Text-only properties. A View/Pressable/ScrollView that receives them reads
+// fine to a beginner but never renders the way the canvas looked.
+const TEXT_ONLY_KEYS = new Set(['fontSize', 'fontWeight', 'color', 'textAlign']);
+
+const invalidStyleKeys = (type: ComponentNode['type']): Set<string> => {
+    if (type === 'Image') return NON_STYLE_KEYS;
+    if (type === 'Text') return NON_STYLE_KEYS;
+    return new Set([...NON_STYLE_KEYS, ...TEXT_ONLY_KEYS, 'resizeMode']);
+};
 
 const escapeString = (value: string): string =>
     value
@@ -18,32 +48,65 @@ const escapeString = (value: string): string =>
 const toStyleValue = (value: string | number): string =>
     typeof value === 'number' ? String(value) : `'${escapeString(value)}'`;
 
-const toStyleEntries = (style: ComponentStyle): string[] =>
-    Object.entries(style)
-        .filter(([key, value]) => key !== 'layoutMode' && value !== undefined)
-        .map(([key, value]) => `        ${key}: ${toStyleValue(value as string | number)},`);
+// JSX text cannot contain a bare `<` or `{}`. Without this, a label like
+// "Total: {amount}" either fails to compile or becomes a live expression.
+const toJsxText = (value: string): string =>
+    /[<>{}\n]/.test(value) ? `{${toStyleValue(value)}}` : value;
 
-const renderNode = (node: ComponentNode, counter: { value: number }, depth = 2): RenderResult => {
-    counter.value += 1;
-    const styleName = `node${counter.value}`;
-    const styleLines = [`    ${styleName}: {`, ...toStyleEntries(node.style), '    },'];
+const toStyleEntries = (style: ComponentStyle, type: ComponentNode['type']): string[] => {
+    const invalid = invalidStyleKeys(type);
+    return Object.entries(style)
+        .filter(([key, value]) => value !== undefined && !invalid.has(key))
+        .map(([key, value]) => `        ${key}: ${toStyleValue(value as string | number)},`);
+};
+
+const styleNameFor = (type: ComponentNode['type'], context: RenderContext): string => {
+    const prefix = type === 'ScrollView' ? 'scroll' : type.toLowerCase();
+    context.counters[prefix] = (context.counters[prefix] ?? 0) + 1;
+    return `${prefix}${context.counters[prefix]}`;
+};
+
+const styleBlock = (styleName: string, entries: string[]): string[] =>
+    entries.length ? [`    ${styleName}: {`, ...entries, '    },'] : [];
+
+const scrollViewProps = (style: ComponentStyle): string => {
+    const attrs: string[] = [];
+    if (style.horizontal !== undefined) attrs.push(`horizontal={${style.horizontal}}`);
+    if (style.showsVerticalScrollIndicator !== undefined) {
+        attrs.push(`showsVerticalScrollIndicator={${style.showsVerticalScrollIndicator}}`);
+    }
+    if (style.showsHorizontalScrollIndicator !== undefined) {
+        attrs.push(`showsHorizontalScrollIndicator={${style.showsHorizontalScrollIndicator}}`);
+    }
+    if (style.bounces !== undefined) attrs.push(`bounces={${style.bounces}}`);
+    if (style.nestedScrollEnabled !== undefined) {
+        attrs.push(`nestedScrollEnabled={${style.nestedScrollEnabled}}`);
+    }
+    return attrs.map((attr) => ` ${attr}`).join('');
+};
+
+const renderNode = (node: ComponentNode, context: RenderContext, depth = 2): RenderResult => {
+    const styleName = styleNameFor(node.type, context);
+    const entries = toStyleEntries(node.style, node.type);
+    const styleLines = styleBlock(styleName, entries);
+    const styleAttr = entries.length ? ` style={styles.${styleName}}` : '';
     const pad = indent(depth);
     const childPad = indent(depth + 1);
 
     if (node.type === 'View') {
-        const children = (node.children ?? []).map((child) => renderNode(child, counter, depth + 1));
+        const children = (node.children ?? []).map((child) => renderNode(child, context, depth + 1));
         const childrenJsx = children.map((child) => child.jsx).join('\n');
         return {
             jsx: childrenJsx
-                ? `${pad}<View style={styles.${styleName}}>\n${childrenJsx}\n${pad}</View>`
-                : `${pad}<View style={styles.${styleName}} />`,
+                ? `${pad}<View${styleAttr}>\n${childrenJsx}\n${pad}</View>`
+                : `${pad}<View${styleAttr} />`,
             styleLines: [...styleLines, ...children.flatMap((child) => child.styleLines)],
         };
     }
 
     if (node.type === 'Text') {
         return {
-            jsx: `${pad}<Text style={styles.${styleName}}>${escapeString(node.content ?? 'Text')}</Text>`,
+            jsx: `${pad}<Text${styleAttr}>${toJsxText(node.content ?? 'Text')}</Text>`,
             styleLines,
         };
     }
@@ -51,7 +114,10 @@ const renderNode = (node: ComponentNode, counter: { value: number }, depth = 2):
     if (node.type === 'Button') {
         const labelStyleName = `${styleName}Label`;
         return {
-            jsx: `${pad}<Pressable style={styles.${styleName}}>\n${childPad}<Text style={styles.${labelStyleName}}>${escapeString(node.content ?? 'Button')}</Text>\n${pad}</Pressable>`,
+            jsx:
+                `${pad}<Pressable${styleAttr} onPress={() => { /* TODO: handle the press */ }}>\n` +
+                `${childPad}<Text style={styles.${labelStyleName}}>${toJsxText(node.content ?? 'Button')}</Text>\n` +
+                `${pad}</Pressable>`,
             styleLines: [
                 ...styleLines,
                 `    ${labelStyleName}: {`,
@@ -65,41 +131,63 @@ const renderNode = (node: ComponentNode, counter: { value: number }, depth = 2):
     }
 
     if (node.type === 'ScrollView') {
-        const children = (node.children ?? []).map((child) => renderNode(child, counter, depth + 1));
+        const children = (node.children ?? []).map((child) => renderNode(child, context, depth + 1));
         const childrenJsx = children.map((child) => child.jsx).join('\n');
-        const horizontalAttr = node.style.horizontal ? ' horizontal' : '';
+        const props = scrollViewProps(node.style);
         return {
             jsx: childrenJsx
-                ? `${pad}<ScrollView style={styles.${styleName}}${horizontalAttr}>${childrenJsx ? `\n${childrenJsx}\n${pad}` : ''}</ScrollView>`
-                : `${pad}<ScrollView style={styles.${styleName}}${horizontalAttr} />`,
+                ? `${pad}<ScrollView${styleAttr}${props}>\n${childrenJsx}\n${pad}</ScrollView>`
+                : `${pad}<ScrollView${styleAttr}${props} />`,
             styleLines: [...styleLines, ...children.flatMap((child) => child.styleLines)],
         };
     }
 
     const source = node.content?.trim();
     if (!source) {
+        context.usesImagePlaceholder = true;
+        // Rendered as a plain View, so Image-only keys (resizeMode) must not leak.
+        const placeholderEntries = toStyleEntries(node.style, 'View');
+        const placeholderAttr = placeholderEntries.length
+            ? ` style={[styles.${styleName}, styles.imagePlaceholder]}`
+            : ' style={styles.imagePlaceholder}';
         return {
-            jsx: `${pad}<View style={[styles.${styleName}, styles.imagePlaceholder]}>\n${childPad}<Text style={styles.imagePlaceholderText}>Image</Text>\n${pad}</View>`,
-            styleLines,
+            jsx:
+                `${pad}{/* TODO: swap this placeholder for a real image */}\n` +
+                `${pad}{/* <Image source={require('./assets/your-image.png')} style={styles.${styleName}} /> */}\n` +
+                `${pad}<View${placeholderAttr}>\n` +
+                `${childPad}<Text style={styles.imagePlaceholderText}>Image</Text>\n` +
+                `${pad}</View>`,
+            styleLines: styleBlock(styleName, placeholderEntries),
         };
     }
 
     if (source.startsWith('file://')) {
         return {
-            jsx: `${pad}<Image source={{ uri: 'YOUR_IMAGE_URL' }} resizeMode="${node.style.resizeMode || 'cover'}" />{/* TODO: replace with your image URL */}`,
+            jsx:
+                `${pad}{/* TODO: move the image into your project and set its source */}\n` +
+                `${pad}<Image source={{ uri: '${IMAGE_URI_PLACEHOLDER}' }}${styleAttr} />`,
             styleLines,
         };
     }
 
     return {
-        jsx: `${pad}<Image source={{ uri: '${escapeString(source)}' }} resizeMode="${node.style.resizeMode || 'cover'}" style={styles.${styleName}} />`,
+        jsx: `${pad}<Image source={{ uri: '${escapeString(source)}' }}${styleAttr} />`,
         styleLines,
     };
 };
 
-const sanitizeFunctionName = (name: string): string => {
-    const cleaned = name.replace(/[^a-zA-Z0-9_]/g, '_');
-    return /^[a-zA-Z]/.test(cleaned) ? cleaned : `Screen_${cleaned}`;
+// "school-page.tsx" -> "SchoolPage", "Untitled Screen" -> "UntitledScreen".
+// Exported components must be PascalCase or JSX treats them as host tags.
+const toComponentName = (name: string): string => {
+    const pascal = name
+        .replace(/\.(tsx?|jsx?)$/i, '')
+        .split(/[^a-zA-Z0-9]+/)
+        .filter(Boolean)
+        .map((part) => part[0].toUpperCase() + part.slice(1))
+        .join('');
+
+    if (!pascal) return 'GeneratedScreen';
+    return /^[a-zA-Z]/.test(pascal) ? pascal : `Screen${pascal}`;
 };
 
 export const convertTreeToReactNativeCode = (
@@ -107,8 +195,9 @@ export const convertTreeToReactNativeCode = (
     canvasConfig: CanvasConfig,
     screenName: string = 'GeneratedScreen',
 ): string => {
-    const counter = { value: 0 };
-    const rendered = componentTree.map((node) => renderNode(node, counter, 2));
+    const context: RenderContext = { counters: {}, usesImagePlaceholder: false };
+    // Root children sit inside <View style={styles.root}>, so they start one level deeper.
+    const rendered = componentTree.map((node) => renderNode(node, context, 3));
     const treeJsx = rendered.map((node) => node.jsx).join('\n');
     const nodeStyleLines = rendered.flatMap((node) => node.styleLines);
 
@@ -123,26 +212,40 @@ export const convertTreeToReactNativeCode = (
         ...(canvasConfig.style.gap !== undefined ? [`        gap: ${canvasConfig.style.gap},`] : []),
         ...(canvasConfig.style.padding !== undefined ? [`        padding: ${canvasConfig.style.padding},`] : []),
         '    },',
-        '    imagePlaceholder: {',
-        '        justifyContent: \'center\',',
-        '        alignItems: \'center\',',
-        '        borderWidth: 1,',
-        '        borderStyle: \'dashed\',',
-        '        borderColor: \'#9CA3AF\',',
-        '        backgroundColor: \'#F3F4F6\',',
-        '    },',
-        '    imagePlaceholderText: {',
-        '        color: \'#6B7280\',',
-        '        fontSize: 12,',
-        '        fontWeight: \'600\',',
-        '    },',
+        ...(context.usesImagePlaceholder
+            ? [
+                  '    imagePlaceholder: {',
+                  '        justifyContent: \'center\',',
+                  '        alignItems: \'center\',',
+                  '        borderWidth: 1,',
+                  '        borderStyle: \'dashed\',',
+                  '        borderColor: \'#9CA3AF\',',
+                  '        backgroundColor: \'#F3F4F6\',',
+                  '    },',
+                  '    imagePlaceholderText: {',
+                  '        color: \'#6B7280\',',
+                  '        fontSize: 12,',
+                  '        fontWeight: \'600\',',
+                  '    },',
+              ]
+            : []),
     ];
 
     return [
+        '// Generated by MakeUI. This is a normal React Native file — edit anything.',
+        '//',
+        '// Common edits:',
+        '//   1. Words    -> change the text inside the <Text> tags',
+        '//   2. Colours  -> every colour lives in the styles block at the bottom',
+        '//   3. Image    -> replace the dashed placeholder with the <Image> line above it',
+        '//   4. Button   -> replace the TODO inside onPress',
+        '//',
+        '// Render this inside <SafeAreaView> from react-native-safe-area-context',
+        '// (or add paddingTop) so the content clears the status bar.',
         'import React from \'react\';',
         'import { Image, Pressable, ScrollView, StyleSheet, Text, View } from \'react-native\';',
         '',
-        `export default function ${sanitizeFunctionName(screenName)}() {`,
+        `export default function ${toComponentName(screenName)}() {`,
         '    return (',
         '        <View style={styles.root}>',
         treeJsx || '            {/* Empty canvas */}',

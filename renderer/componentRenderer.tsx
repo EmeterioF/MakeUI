@@ -35,19 +35,11 @@ type Props = {
      * early return below never violates hook order.
      */
     interactive?: boolean;
-    /**
-     * Preview-only. True for nodes rendered directly into the AI preview
-     * frame. Their flex:1 default (basis 0) would otherwise split the
-     * fixed-height frame into forced shares that overflow and get cut;
-     * top-level nodes instead size to content. Children keep their flex
-     * behavior so inner row splits still work. Ignored when interactive.
-     */
-    previewTopLevel?: boolean;
 };
 
-function ComponentRendererBase({ node, interactive = true, previewTopLevel = false }: Props) {
+function ComponentRendererBase({ node, interactive = true }: Props) {
     if (!interactive) {
-        return <PassiveNode node={node} topLevel={previewTopLevel} />;
+        return <PassiveNode node={node} />;
     }
     // Every node goes through the same wrapper pipeline:
     // GestureDetector catches taps/long-press drags,
@@ -162,43 +154,18 @@ export default ComponentRenderer;
 /**
  * PassiveNode mirrors the visual output of ComponentRendererBase with
  * plain views: no GestureDetector, no drag state, no layout reporting,
- * no selection ring. Recurses into itself so whole subtrees stay passive.
+ * no selection ring. It applies the exact same styles as the interactive
+ * renderer (no preview-only overrides), so AI previews lay out identically
+ * to the live canvas — including flex stretching of top-level nodes.
+ * Recurses into itself so whole subtrees stay passive.
  */
-function PassiveNode({ node, topLevel = false }: { node: ComponentNode; topLevel?: boolean }) {
+function PassiveNode({ node }: { node: ComponentNode }) {
     const s = getNodeStyle(node, false, false);
-    // Preview-only normalization. The modal is narrower than the canvas,
-    // so text wraps onto more lines: fixed heights spill children out,
-    // and the AI cards' own overflow:hidden + maxHeight then slice them
-    // mid-glyph at the box edge. Neutralize all three clipping sources so
-    // every node shows fully in preview. Interactive rendering is untouched,
-    // so Apply output is unchanged.
-    // Images keep their fixed height (auto height would collapse them).
-    const previewFit = {
-        maxWidth: '100%' as const,
-        flexShrink: 1 as const,
-        minWidth: 0 as const,
-        height: 'auto' as const,
-        maxHeight: 99999 as const,
-        overflow: 'visible' as const,
-    };
-    // Top-level nodes sit directly in the fixed-height preview frame, where
-    // their flex:1 default (basis 0) would split the frame into forced
-    // shares. Size them to content instead so they stack without overflow.
-    const previewTop = {
-        flexGrow: 0 as const,
-        flexBasis: 'auto' as const,
-    };
-    const topGuard = topLevel ? previewTop : null;
-    const previewBoxOnly = {
-        maxWidth: '100%' as const,
-        flexShrink: 1 as const,
-        minWidth: 0 as const,
-    };
 
     switch (node.type) {
         case 'View':
             return (
-                <View style={[...s.view, previewFit, topGuard]}>
+                <View style={s.view}>
                     <View style={s.viewChildren}>
                         {node.children?.map((child) => (
                             <PassiveNode key={child.id} node={child} />
@@ -209,7 +176,7 @@ function PassiveNode({ node, topLevel = false }: { node: ComponentNode; topLevel
 
         case 'ScrollView':
             return (
-                <View style={[...s.view, previewFit, topGuard]}>
+                <View style={s.view}>
                     <ScrollView
                         style={s.scrollView}
                         contentContainerStyle={s.scrollViewContent}
@@ -226,11 +193,11 @@ function PassiveNode({ node, topLevel = false }: { node: ComponentNode; topLevel
             );
 
         case 'Text':
-            return <Text style={[...s.text, previewFit, topGuard]}>{node.content}</Text>;
+            return <Text style={s.text}>{node.content}</Text>;
 
         case 'Button':
             return (
-                <View style={[...s.button, previewFit, topGuard]}>
+                <View style={s.button}>
                     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
                         <Text style={s.buttonLabel}>{node.content}</Text>
                     </View>
@@ -239,7 +206,7 @@ function PassiveNode({ node, topLevel = false }: { node: ComponentNode; topLevel
 
         case 'Image':
             return (
-                <View style={[...s.image, previewBoxOnly]}>
+                <View style={s.image}>
                     <View style={{ flex: 1 }}>
                         {node.content ? (
                             <View pointerEvents="none" style={s.imageFill}>

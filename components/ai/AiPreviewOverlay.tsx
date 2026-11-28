@@ -3,10 +3,9 @@ import { View, Text, Pressable, StyleSheet, Modal, ScrollView, Dimensions } from
 import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
-import { AiBackupConfirmDialog } from './AiBackupConfirmDialog';
+import { AiBackupSheet } from './AiBackupSheet';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CAROUSEL_WIDTH = SCREEN_WIDTH * 0.9;
 
 export function AiPreviewOverlay() {
   const {
@@ -43,10 +42,11 @@ export function AiPreviewOverlay() {
     ? (aiSuggestions[selectedIndex - 1]?.improvements ?? [])
     : [];
 
-  // Render each page inside the live canvas flex config and background,
-  // so what you see here is what Apply produces. Width still differs
-  // slightly (the modal is narrower than the canvas), so treat this as
-  // a faithful approximation, not a pixel proof.
+  // Each page is full screen width and uses the live canvas flex config,
+  // so the preview lays out exactly like the canvas draft (same wrapping,
+  // same flex stretching of stacked views). Only the available height
+  // differs (chrome rows above/below), so treat this as WYSIWYG for layout,
+  // not a pixel proof of the final canvas height.
   const canvasPreviewStyle = {
     flexDirection: canvasConfig.style.flexDirection,
     justifyContent: canvasConfig.style.justifyContent,
@@ -64,14 +64,14 @@ export function AiPreviewOverlay() {
 
   const handleScroll = (event: any) => {
     const contentOffset = event.nativeEvent.contentOffset.x;
-    const page = Math.round(contentOffset / CAROUSEL_WIDTH);
+    const page = Math.round(contentOffset / SCREEN_WIDTH);
     if (page !== selectedIndex) {
       selectSuggestion(page);
     }
   };
 
   const scrollToPage = (page: number) => {
-    scrollRef.current?.scrollTo({ x: page * CAROUSEL_WIDTH, animated: true });
+    scrollRef.current?.scrollTo({ x: page * SCREEN_WIDTH, animated: true });
     selectSuggestion(page);
   };
 
@@ -144,7 +144,7 @@ export function AiPreviewOverlay() {
               <View style={styles.carouselPage}>
                 <View style={[styles.preview, canvasPreviewStyle]}>
                   {aiOriginalTree?.map((node) => (
-                    <ComponentRenderer key={node.id} node={node} interactive={false} previewTopLevel />
+                    <ComponentRenderer key={node.id} node={node} interactive={false} />
                   ))}
                 </View>
               </View>
@@ -153,7 +153,7 @@ export function AiPreviewOverlay() {
                 <View key={index} style={styles.carouselPage}>
                   <View style={[styles.preview, canvasPreviewStyle]}>
                     {suggestion.componentTree.map((node) => (
-                      <ComponentRenderer key={node.id} node={node} interactive={false} previewTopLevel />
+                      <ComponentRenderer key={node.id} node={node} interactive={false} />
                     ))}
                   </View>
                 </View>
@@ -217,7 +217,7 @@ export function AiPreviewOverlay() {
         </View>
       </View>
 
-      <AiBackupConfirmDialog
+      <AiBackupSheet
         visible={showBackupDialog}
         onClose={handleCloseBackupDialog}
         onApplyWithBackup={handleApplyWithBackup}
@@ -230,16 +230,12 @@ export function AiPreviewOverlay() {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: '#fff',
   },
   container: {
-    width: '90%',
-    height: '80%',
+    flex: 1,
+    width: '100%',
     backgroundColor: '#fff',
-    borderRadius: 16,
-    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
@@ -293,17 +289,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   carouselPage: {
-    width: CAROUSEL_WIDTH,
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    width: SCREEN_WIDTH,
   },
   preview: {
     flex: 1,
     width: '100%',
-    marginHorizontal: 8,
-    borderRadius: 8,
-    overflow: 'hidden',
   },
   whyBox: {
     borderTopWidth: 1,

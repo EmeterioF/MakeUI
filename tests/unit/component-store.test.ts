@@ -1,0 +1,255 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { ComponentNode } from '@/editor/componentNodeTypes'
+import { useComponentNodeStore } from '@/editor/componentNodeStore'
+
+const store = useComponentNodeStore
+
+const initial = store.getState()
+
+const view = (id: string, children: ComponentNode[] = []): ComponentNode => ({
+  id,
+  type: 'View',
+  x: 0,
+  y: 0,
+  style: {},
+  children,
+})
+
+const text = (id: string): ComponentNode => ({
+  id,
+  type: 'Text',
+  x: 0,
+  y: 0,
+  style: {},
+  content: 'Text',
+})
+
+beforeEach(() => {
+  store.setState(initial, true)
+})
+
+describe('canvas lifecycle', () => {
+  it('starts with an empty tree and default canvas config', () => {
+    expect(store.getState().componentTree).toEqual([])
+    expect(store.getState().canvasConfig.layoutMode).toBe('flex')
+    expect(store.getState().currentFileId).toBeNull()
+  })
+
+  it('loadFile hydrates a saved file and clears selection', () => {
+    store.getState().selectNode('a')
+    store.getState().loadFile({
+      id: 7,
+      fileName: 'Home.tsx',
+      componentTree: [view('a')],
+      canvasConfig: {
+        layoutMode: 'flex',
+        style: {
+          flexDirection: 'row',
+          justifyContent: 'center',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          backgroundColor: '#000',
+        },
+      },
+    })
+    const state = store.getState()
+    expect(state.currentFileId).toBe(7)
+    expect(state.currentFileName).toBe('Home.tsx')
+    expect(state.selectedID).toBeNull()
+    expect(state.componentTree).toHaveLength(1)
+  })
+
+  it('startNewFile resets the editor but keeps the project id', () => {
+    store.getState().loadFile({
+      id: 3,
+      fileName: 'X.tsx',
+      componentTree: [view('a')],
+      canvasConfig: initial.canvasConfig,
+    })
+    store.getState().startNewFile(42)
+    const state = store.getState()
+    expect(state.componentTree).toEqual([])
+    expect(state.currentFileId).toBeNull()
+    expect(state.currentProjectId).toBe(42)
+  })
+})
+
+describe('addNode', () => {
+  it('assigns an id, selects the node and appends it', () => {
+    store.getState().addNode({ type: 'View', x: 0, y: 0, style: {}, children: [] })
+    const state = store.getState()
+    expect(state.componentTree).toHaveLength(1)
+    expect(state.componentTree[0].id).toMatch(/^[a-z0-9]{7}$/)
+    expect(state.selectedID).toBe(state.componentTree[0].id)
+  })
+
+  it('applies container defaults for View nodes', () => {
+    store.getState().addNode({ type: 'View', x: 0, y: 0, style: {}, children: [] })
+    expect(store.getState().componentTree[0].style.flex).toBe(1)
+  })
+
+  it('does not share a style reference with the template', () => {
+    const template = { type: 'View' as const, x: 0, y: 0, style: {}, children: [] }
+    store.getState().addNode(template)
+    store.getState().addNode(template)
+    expect(store.getState().componentTree[0].style).not.toBe(store.getState().componentTree[1].style)
+  })
+})
+
+describe('selection', () => {
+  it('normalizes empty ids to null', () => {
+    store.getState().selectNode('')
+    expect(store.getState().selectedID).toBeNull()
+  })
+
+  it('selectParentNode walks up one level', () => {
+    store.setState({ componentTree: [view('a', [text('a1')])] })
+    store.getState().selectParentNode('a1')
+    expect(store.getState().selectedID).toBe('a')
+  })
+
+  it('selectParentNode clears selection for a root node', () => {
+    store.setState({ componentTree: [view('a')], selectedID: 'a' })
+    store.getState().selectParentNode('a')
+    expect(store.getState().selectedID).toBeNull()
+  })
+})
+
+describe('deleteNode', () => {
+  it('removes the subtree and clears the selection when it was selected', () => {
+    store.setState({ componentTree: [view('a', [text('a1')])], selectedID: 'a' })
+    store.getState().deleteNode('a')
+    expect(store.getState().componentTree).toEqual([])
+    expect(store.getState().selectedID).toBeNull()
+  })
+
+  it('keeps an unrelated selection', () => {
+    store.setState({ componentTree: [view('a'), text('b')], selectedID: 'b' })
+    store.getState().deleteNode('a')
+    expect(store.getState().selectedID).toBe('b')
+  })
+
+  it('ignores null ids', () => {
+    const before = store.getState().componentTree
+    store.getState().deleteNode(null)
+    expect(store.getState().componentTree).toBe(before)
+  })
+})
+
+describe('editNode', () => {
+  it('merges style updates instead of replacing the style object', () => {
+    store.setState({ componentTree: [{ ...view('a'), style: { padding: 4, gap: 2 } }] })
+    store.getState().editNode('a', { style: { padding: 16 } })
+    expect(store.getState().componentTree[0].style).toEqual({ padding: 16, gap: 2 })
+  })
+
+  it('merges root level fields like content', () => {
+    store.setState({ componentTree: [text('t')] })
+    store.getState().editNode('t', { content: 'Updated' })
+    expect(store.getState().componentTree[0].content).toBe('Updated')
+  })
+
+  it('returns the previous state reference when the id is missing', () => {
+    store.setState({ componentTree: [text('t')] })
+    const before = store.getState()
+    store.getState().editNode('ghost', { content: 'x' })
+    expect(store.getState()).toBe(before)
+  })
+})
+
+describe('updateNodeLayout', () => {
+  it('rounds measured rectangles', () => {
+    store.getState().updateNodeLayout('a', { x: 1.4, y: 2.6, width: 10.2, height: 20.9 })
+    expect(store.getState().layoutBounds.a).toEqual({ x: 1, y: 3, width: 10, height: 21 })
+  })
+
+  it('skips the update when the rectangle is unchanged', () => {
+    store.getState().updateNodeLayout('a', { x: 1, y: 2, width: 3, height: 4 })
+    const before = store.getState()
+    store.getState().updateNodeLayout('a', { x: 1.2, y: 2.1, width: 3, height: 4 })
+    expect(store.getState()).toBe(before)
+  })
+})
+
+describe('drag and drop', () => {
+  const tree = [view('outer', [view('inner'), text('label')])]
+
+  it('previewDropTarget highlights the view under the pointer', () => {
+    store.setState({
+      componentTree: tree,
+      layoutBounds: { outer: { x: 0, y: 0, width: 300, height: 300 }, inner: { x: 0, y: 0, width: 100, height: 100 } },
+    })
+    const target = store.getState().previewDropTarget('label', 10, 10)
+    expect(target).toBe('inner')
+    expect(store.getState().hoveredParentID).toBe('inner')
+  })
+
+  it('previewDropTarget never targets the dragged subtree', () => {
+    store.setState({
+      componentTree: tree,
+      layoutBounds: { outer: { x: 0, y: 0, width: 300, height: 300 }, inner: { x: 0, y: 0, width: 300, height: 300 } },
+    })
+    expect(store.getState().previewDropTarget('inner', 10, 10)).toBe('outer')
+  })
+
+  it('clearDropTarget only updates when a target is set', () => {
+    store.setState({ hoveredParentID: null })
+    const before = store.getState()
+    store.getState().clearDropTarget()
+    expect(store.getState()).toBe(before)
+  })
+
+  it('dropNodeIntoParent reparents a node', () => {
+    store.setState({ componentTree: tree })
+    const moved = store.getState().dropNodeIntoParent('label', 'inner', 0, 0)
+    expect(moved).toBe(true)
+    const inner = store.getState().componentTree[0].children![0]
+    expect(inner.children?.map((n) => n.id)).toEqual(['label'])
+  })
+
+  it('refuses to drop a node into its own descendant', () => {
+    store.setState({ componentTree: tree })
+    expect(store.getState().dropNodeIntoParent('inner', 'inner', 0, 0)).toBe(false)
+  })
+
+  it('refuses a no-op move into the current parent', () => {
+    store.setState({ componentTree: tree })
+    expect(store.getState().dropNodeIntoParent('inner', 'outer', 0, 0)).toBe(false)
+  })
+
+  it('refuses to drop into a non-container node', () => {
+    store.setState({ componentTree: [view('outer', [text('label')]), text('target')] })
+    expect(store.getState().dropNodeIntoParent('label', 'target', 0, 0)).toBe(false)
+  })
+
+  it('refuses unknown ids', () => {
+    store.setState({ componentTree: tree })
+    expect(store.getState().dropNodeIntoParent('ghost', 'outer', 0, 0)).toBe(false)
+    expect(store.getState().dropNodeIntoParent('label', 'ghost', 0, 0)).toBe(false)
+  })
+
+  it('clears the hover highlight after a successful drop', () => {
+    store.setState({ componentTree: tree, hoveredParentID: 'inner' })
+    store.getState().dropNodeIntoParent('label', 'inner', 0, 0)
+    expect(store.getState().hoveredParentID).toBeNull()
+  })
+})
+
+describe('updateCanvasConfig', () => {
+  it('merges style and pins layoutMode to flex', () => {
+    store.getState().updateCanvasConfig({ layoutMode: 'flex', style: { backgroundColor: '#000' } })
+    const config = store.getState().canvasConfig
+    expect(config.style.backgroundColor).toBe('#000')
+    expect(config.style.flexDirection).toBe('column')
+    expect(config.layoutMode).toBe('flex')
+  })
+})
+
+describe('replaceTree', () => {
+  it('swaps the tree and clears selection', () => {
+    store.setState({ componentTree: [view('a')], selectedID: 'a' })
+    store.getState().replaceTree([text('b')])
+    expect(store.getState().componentTree.map((n) => n.id)).toEqual(['b'])
+    expect(store.getState().selectedID).toBeNull()
+  })
+})
