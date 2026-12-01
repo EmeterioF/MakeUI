@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ComponentFileListItem } from '@/components/home/ComponentFileListItem';
+import { ProjectScreens } from '@/components/home/ProjectScreens';
 import { useHomeFileActions } from '@/components/home/useHomeFileActions';
 import { useProjectStore } from '@/editor/projectStore';
-import type { ProjectListItem } from '@/data/componentFileRepository';
+import type { ProjectListItem as ProjectSummary } from '@/data/componentFileRepository';
 import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAssets';
 
 function ProjectListItem({ project, onOpen, onDelete }: {
-    project: ProjectListItem;
+    project: ProjectSummary;
     onOpen: (id: number) => void;
     onDelete: (id: number, name: string) => void;
 }) {
@@ -40,8 +40,8 @@ function ProjectListItem({ project, onOpen, onDelete }: {
 }
 
 export default function HomeScreen() {
-    const { files, isLoading, handleCreate, handleOpen, handleShare, handleDelete, handleCreateProject, handleDeleteProject, handleExportProject } = useHomeFileActions();
-    const { projects, selectedProjectId, currentScreens, isLoading: projectsLoading, selectProject } = useProjectStore();
+    const { handleCreate, handleOpen, handleShare, handleDelete, handleCreateProject, handleDeleteProject, handleExportProject } = useHomeFileActions();
+    const { projects, selectedProjectId, currentScreens, screensLoading, isLoading: projectsLoading, selectProject } = useProjectStore();
 
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [newProjectName, setNewProjectName] = useState('');
@@ -51,8 +51,6 @@ export default function HomeScreen() {
         // are instant, including on the very first tutorial open.
         preloadTutorialAssets();
     }, []);
-
-    const isProjectView = selectedProjectId === null;
 
     function renderProjectList() {
         if (projectsLoading) {
@@ -80,80 +78,40 @@ export default function HomeScreen() {
         ));
     }
 
-    function renderScreenList() {
-        if (currentScreens.length === 0) {
-            return (
-                <View style={styles.emptyState}>
-                    <Text style={styles.emptyTitle}>No screens yet</Text>
-                    <Text style={styles.emptyCopy}>
-                        Add screens to this project using the NEW SCREEN button.
-                    </Text>
-                </View>
-            );
-        }
-
-        return currentScreens.map((screen) => (
-            <ComponentFileListItem
-                key={screen.id}
-                file={screen}
+    if (selectedProjectId !== null) {
+        return (
+            <ProjectScreens
+                key={selectedProjectId}
+                name={projects.find((project) => project.id === selectedProjectId)?.name ?? 'Project'}
+                screens={currentScreens}
+                loading={screensLoading}
+                onBack={() => { void selectProject(null); }}
+                onCreate={() => handleCreate(selectedProjectId)}
+                onExport={() => handleExportProject(selectedProjectId)}
                 onOpen={handleOpen}
                 onShare={handleShare}
                 onDelete={handleDelete}
             />
-        ));
+        );
     }
 
     return (
         <View style={styles.safeArea}>
             <View style={styles.header}>
                 <View style={styles.titleGroup}>
-                    {isProjectView ? (
-                        <>
-                            <Text style={styles.title}>Projects</Text>
-                            <Text style={styles.subtitle}>{projects.length} project{projects.length !== 1 ? 's' : ''}</Text>
-                        </>
-                    ) : (
-                        <Text style={styles.projectTitle} numberOfLines={1}>
-                            {projects.find(p => p.id === selectedProjectId)?.name ?? ''}
-                        </Text>
-                    )}
+                    <Text style={styles.title}>Projects</Text>
+                    <Text style={styles.subtitle}>{projects.length} project{projects.length !== 1 ? 's' : ''}</Text>
                 </View>
-
-                {isProjectView ? (
-                    <Pressable
-                        style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}
-                        onPress={() => setShowCreateModal(true)}
-                    >
-                        <Text style={styles.createButtonText}>NEW PROJECT</Text>
-                    </Pressable>
-                ) : (
-                    <View style={styles.headerActions}>
-                        <Pressable
-                            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                            onPress={() => selectProject(null)}
-                        >
-                            <Text style={styles.iconButtonText}>←</Text>
-                        </Pressable>
-                        <Pressable
-                            style={({ pressed }) => [styles.exportButton, pressed && styles.pressed]}
-                            onPress={() => handleExportProject(selectedProjectId!)}
-                        >
-                            <Text style={styles.exportButtonText}>EXPORT</Text>
-                        </Pressable>
-                        <Pressable
-                            style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}
-                            onPress={() => handleCreate(selectedProjectId)}
-                        >
-                            <Text style={styles.createButtonText}>NEW SCREEN</Text>
-                        </Pressable>
-                    </View>
-                )}
+                <Pressable
+                    style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}
+                    onPress={() => setShowCreateModal(true)}
+                >
+                    <Text style={styles.createButtonText}>NEW PROJECT</Text>
+                </Pressable>
             </View>
 
             <ScrollView style={styles.scroll} contentContainerStyle={styles.list}>
-                {!isLoading && isProjectView
-                    ? renderProjectList()
-                    : renderScreenList()}
+                {renderProjectList()}
             </ScrollView>
 
             <Modal
@@ -242,11 +200,6 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         marginTop: 1,
     },
-    projectTitle: {
-        color: '#111827',
-        fontSize: 18,
-        fontWeight: '700',
-    },
     createButton: {
         minHeight: 36,
         paddingHorizontal: 14,
@@ -261,40 +214,9 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         letterSpacing: 0.3,
     },
-    exportButton: {
-        minHeight: 36,
-        paddingHorizontal: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 8,
-        backgroundColor: '#0EA5E9',
-    },
-    exportButtonText: {
-        color: '#FFFFFF',
-        fontSize: 11,
-        fontWeight: '700',
-        letterSpacing: 0.3,
-    },
     pressed: {
         opacity: 0.84,
         transform: [{ scale: 0.98 }],
-    },
-    headerActions: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    iconButton: {
-        minWidth: 38,
-        minHeight: 38,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 8,
-        backgroundColor: '#F3F4F6',
-    },
-    iconButtonText: {
-        color: '#374151',
-        fontSize: 16,
-        fontWeight: '600',
     },
     scroll: {
         flex: 1,

@@ -1,5 +1,6 @@
-import { TextInput, View } from 'react-native';
-import { PropertyField } from '@/components/bottomModal/editProperties';
+import { Switch, View } from 'react-native';
+import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
+import type { PropertyField, PropertyFieldType } from '@/components/bottomModal/editProperties';
 import { NumericInput } from '@/components/bottomModal/editProperties/inputs/NumericInput';
 import { ColorPickerInput } from '@/components/bottomModal/editProperties/inputs/ColorPickerInput';
 import { SelectInput } from '@/components/bottomModal/editProperties/inputs/SelectInput';
@@ -8,15 +9,19 @@ import { editPropsStyles as styles } from '@/components/bottomModal/editProperti
 
 type PropertyFieldInputProps = {
     item: PropertyField;
+    compact?: boolean;
     value: string;
-    onChange: (key: string, value: string, type: string) => void;
+    onChange: (key: string, value: string, type: PropertyFieldType) => void;
     onStep: (key: string, delta: number) => void;
 };
 
-export function PropertyFieldInput({ item, value, onChange, onStep }: PropertyFieldInputProps) {
+export function PropertyFieldInput({ item, compact = false, value, onChange, onStep }: PropertyFieldInputProps) {
     if (item.type === 'number') {
         return (
             <NumericInput
+                label={item.label}
+                placeholder={item.hint}
+                showStepper={!compact}
                 value={value}
                 onChangeText={(text) => onChange(item.key, text, item.type)}
                 onStep={(delta) => onStep(item.key, delta)}
@@ -28,11 +33,24 @@ export function PropertyFieldInput({ item, value, onChange, onStep }: PropertyFi
         return <ColorPickerInput value={value} onChange={(color) => onChange(item.key, color, item.type)} />;
     }
 
+    if (item.type === 'toggle') {
+        return (
+            <Switch
+                accessibilityLabel={item.label}
+                value={value === '' ? item.defaultOn ?? false : value === 'true'}
+                onValueChange={(enabled) => onChange(item.key, String(enabled), item.type)}
+            />
+        );
+    }
+
     if (item.type === 'select') {
         return (
             <SelectInput
+                label={item.label}
                 value={value}
                 options={item.options ?? []}
+                optionLabels={item.optionLabels}
+                defaultValue={item.defaultValue}
                 onChange={(nextValue) => onChange(item.key, nextValue, item.type)}
             />
         );
@@ -49,11 +67,12 @@ export function PropertyFieldInput({ item, value, onChange, onStep }: PropertyFi
 
     return (
         <View>
-            <TextInput
+            <PropertyTextInput
+                accessibilityLabel={item.label}
                 value={value}
                 onChangeText={(text) => onChange(item.key, text, item.type)}
                 style={styles.input}
-                placeholder="Enter text..."
+                placeholder={item.hint ?? 'Enter text'}
                 placeholderTextColor="#9CA3AF"
             />
         </View>

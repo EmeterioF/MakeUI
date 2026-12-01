@@ -42,6 +42,7 @@ export const getNodeStyle = (
     const selection = isSelected ? base.selected : null;
     const dropTarget = isDropTarget ? base.dropTarget : null;
     const nodeStyle = node.style as unknown as ViewStyle & TextStyle;
+    const { color, fontSize, fontWeight, textAlign, resizeMode, ...boxStyle } = node.style;
     const {
         flexDirection,
         justifyContent,
@@ -79,9 +80,15 @@ export const getNodeStyle = (
         scrollView: [viewBoxStyle, dropTarget] as ViewStyle[],
         scrollViewContent: flexLayout,
         text: [nodeStyle, selection] as TextStyle[],
-        button: [{ justifyContent: 'center', alignItems: 'center' }, nodeStyle, selection] as ViewStyle[],
-        buttonLabel: [base.buttonLabel, { color: node.style.color ?? '#fff' }] as TextStyle[],
-        image: [nodeStyle, selection] as ViewStyle[],
+        button: [{ justifyContent: 'center', alignItems: 'stretch' }, boxStyle, selection] as ViewStyle[],
+        buttonLabel: [base.buttonLabel, {
+            color: color ?? base.buttonLabel.color,
+            fontSize: fontSize ?? base.buttonLabel.fontSize,
+            fontWeight,
+            textAlign: textAlign ?? base.buttonLabel.textAlign,
+        }] as TextStyle[],
+        image: [boxStyle, selection] as ViewStyle[],
+        imageResizeMode: resizeMode,
         imageFill: base.imageFill,
         imagePlaceholder: base.imagePlaceholder,
         imagePlaceholderIcon: base.imagePlaceholderIcon,

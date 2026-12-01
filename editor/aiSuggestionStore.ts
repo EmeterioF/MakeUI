@@ -5,7 +5,7 @@ import { generateLayoutSuggestions } from '@/services/aiLayoutService';
 import { createComponentFile } from '@/data/componentFileRepository';
 import { convertTreeToReactNativeCode } from '@/export/treeToReactNative';
 
-interface AiSuggestion {
+export interface AiSuggestion {
   componentTree: ComponentNode[];
   improvements: string[];
   label: string;
@@ -33,29 +33,37 @@ interface AiSuggestionState {
   dismissUndo: () => void;
 }
 
-export const useAiSuggestionStore = create<AiSuggestionState>((set, get) => ({
-  aiSuggestions: null,
-  aiOriginalTree: null,
-  aiOriginalCanvasConfig: null,
-  selectedIndex: 0,
-  aiLoading: false,
-  aiError: null,
-  showAiPreview: false,
-  undoAvailable: false,
+export const useAiSuggestionStore = create<AiSuggestionState>((set, get) => {
+  let requestId = 0;
 
-fetchSuggestions: async () => {
-      const { componentTree, canvasConfig } = useComponentNodeStore.getState();
-      console.log("hit")
-      if (!componentTree || componentTree.length === 0) {
-        set({ aiError: 'No components to enhance. Add some components first.' });
+  return {
+    aiSuggestions: null,
+    aiOriginalTree: null,
+    aiOriginalCanvasConfig: null,
+    selectedIndex: 0,
+    aiLoading: false,
+    aiError: null,
+    showAiPreview: false,
+    undoAvailable: false,
+
+    fetchSuggestions: async () => {
+      if (get().aiLoading) return;
+      const { componentTree, canvasConfig, fileSession } = useComponentNodeStore.getState();
+      if (componentTree.length === 0) {
+        set({ aiError: 'Add a component before generating layout options.' });
         return;
       }
 
+      const request = ++requestId;
       set({ aiLoading: true, aiError: null, undoAvailable: false });
 
       try {
         const result = await generateLayoutSuggestions(componentTree, canvasConfig);
-        console.log('[AiStore] result keys:', Object.keys(result), 'suggestions count:', result.suggestions?.length)
+        if (request !== requestId) return;
+        if (useComponentNodeStore.getState().fileSession !== fileSession) {
+          set({ aiLoading: false });
+          return;
+        }
 
         set({
           aiSuggestions: result.suggestions,
@@ -66,92 +74,97 @@ fetchSuggestions: async () => {
           aiLoading: false,
         });
       } catch (error) {
+        if (request !== requestId) return;
+        const sameFile = useComponentNodeStore.getState().fileSession === fileSession;
         set({
-          aiError: error instanceof Error ? error.message : 'AI enhancement failed',
+          aiError: sameFile ? (error instanceof Error ? error.message : 'Could not generate layout options.') : null,
           aiLoading: false,
         });
       }
     },
 
-  selectSuggestion: (index: number) => {
-    set({ selectedIndex: index });
-  },
+    selectSuggestion: (index: number) => {
+      set({ selectedIndex: index });
+    },
 
-  applySuggestions: () => {
-    const { aiSuggestions, selectedIndex } = get();
-    if (!aiSuggestions || selectedIndex < 1 || !aiSuggestions[selectedIndex - 1]) return;
+    applySuggestions: () => {
+      const { aiSuggestions, selectedIndex } = get();
+      if (!aiSuggestions || selectedIndex < 1 || !aiSuggestions[selectedIndex - 1]) return;
 
-    useComponentNodeStore.getState().replaceTree(aiSuggestions[selectedIndex - 1].componentTree);
+      useComponentNodeStore.getState().replaceTree(aiSuggestions[selectedIndex - 1].componentTree);
 
-    set({
-      aiSuggestions: null,
-      // Keep aiOriginalTree so the apply can be undone below.
-      selectedIndex: 0,
-      showAiPreview: false,
-      aiError: null,
-      undoAvailable: true,
-    });
-  },
+      set({
+        aiSuggestions: null,
+        // Keep aiOriginalTree so the apply can be undone below.
+        selectedIndex: 0,
+        showAiPreview: false,
+        aiError: null,
+        undoAvailable: true,
+      });
+    },
 
-  applyWithBackup: async (backupFileName: string) => {
-    const { aiSuggestions, selectedIndex, aiOriginalTree, aiOriginalCanvasConfig } = get();
-    if (!aiSuggestions || selectedIndex < 1 || !aiSuggestions[selectedIndex - 1] || !aiOriginalTree || !aiOriginalCanvasConfig) return;
+    applyWithBackup: async (backupFileName: string) => {
+      const { aiSuggestions, selectedIndex, aiOriginalTree, aiOriginalCanvasConfig } = get();
+      if (!aiSuggestions || selectedIndex < 1 || !aiSuggestions[selectedIndex - 1] || !aiOriginalTree || !aiOriginalCanvasConfig) return;
 
-    const { currentFileId, currentFileName, currentProjectId } = useComponentNodeStore.getState();
-    const selectedSuggestion = aiSuggestions[selectedIndex - 1];
+      const { currentProjectId, fileSession } = useComponentNodeStore.getState();
+      const selectedSuggestion = aiSuggestions[selectedIndex - 1];
 
-    // Create backup file with original tree and canvas config
-    const code = convertTreeToReactNativeCode(aiOriginalTree, aiOriginalCanvasConfig);
-    const backupId = await createComponentFile(
-      backupFileName,
-      code,
-      aiOriginalTree,
-      aiOriginalCanvasConfig,
-      currentProjectId ?? undefined
-    );
-    console.log('[AiStore] Backup created:', backupId, backupFileName);
+      // Create backup file with original tree and canvas config
+      const code = convertTreeToReactNativeCode(aiOriginalTree, aiOriginalCanvasConfig);
+      await createComponentFile(
+        backupFileName,
+        code,
+        aiOriginalTree,
+        aiOriginalCanvasConfig,
+        currentProjectId ?? undefined
+      );
+      if (useComponentNodeStore.getState().fileSession !== fileSession) return;
 
-    // Apply the AI suggestion to current editor
-    useComponentNodeStore.getState().replaceTree(selectedSuggestion.componentTree);
+      // Apply the AI suggestion to current editor
+      useComponentNodeStore.getState().replaceTree(selectedSuggestion.componentTree);
 
-    set({
-      aiSuggestions: null,
-      // Keep aiOriginalTree so the apply can be undone below.
-      selectedIndex: 0,
-      showAiPreview: false,
-      aiError: null,
-      undoAvailable: true,
-    });
-  },
+      set({
+        aiSuggestions: null,
+        // Keep aiOriginalTree so the apply can be undone below.
+        selectedIndex: 0,
+        showAiPreview: false,
+        aiError: null,
+        undoAvailable: true,
+      });
+    },
 
-  undoApply: () => {
-    const { aiOriginalTree } = get();
-    if (!aiOriginalTree) return;
+    undoApply: () => {
+      const { aiOriginalTree } = get();
+      if (!aiOriginalTree) return;
 
-    useComponentNodeStore.getState().replaceTree(aiOriginalTree);
+      useComponentNodeStore.getState().replaceTree(aiOriginalTree);
 
-    set({
-      aiOriginalTree: null,
-      undoAvailable: false,
-    });
-  },
+      set({
+        aiOriginalTree: null,
+        undoAvailable: false,
+      });
+    },
 
-  dismissUndo: () => {
-    set({ undoAvailable: false, aiOriginalTree: null, aiOriginalCanvasConfig: null });
-  },
+    dismissUndo: () => {
+      set({ undoAvailable: false, aiOriginalTree: null, aiOriginalCanvasConfig: null });
+    },
 
-  discardSuggestions: () => {
-    set({
-      aiSuggestions: null,
-      aiOriginalTree: null,
-      aiOriginalCanvasConfig: null,
-      selectedIndex: 0,
-      showAiPreview: false,
-      aiError: null,
-    });
-  },
+    discardSuggestions: () => {
+      requestId += 1;
+      set({
+        aiLoading: false,
+        aiSuggestions: null,
+        aiOriginalTree: null,
+        aiOriginalCanvasConfig: null,
+        selectedIndex: 0,
+        showAiPreview: false,
+        aiError: null,
+      });
+    },
 
-  togglePreview: () => {
-    set((state) => ({ showAiPreview: !state.showAiPreview }));
-  },
-}));
+    togglePreview: () => {
+      set((state) => ({ showAiPreview: !state.showAiPreview }));
+    },
+  };
+});

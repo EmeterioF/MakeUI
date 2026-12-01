@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -19,8 +19,14 @@ import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAsse
 export default function EditorScreen() {
     const componentTree = useComponentNodeStore((s) => s.componentTree);
     const canvasConfig = useComponentNodeStore((s) => s.canvasConfig);
-    const { aiLoading, aiError, undoAvailable, undoApply, dismissUndo } = useAiSuggestionStore();
+    const { aiLoading, aiError, showAiPreview, undoAvailable, undoApply, dismissUndo } = useAiSuggestionStore();
     const { visible: tutorialVisible, showTutorial, dismissTutorial } = useTutorial();
+
+    const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+    const measureCanvas = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
+        setCanvasSize((current) => current.width === width && current.height === height ? current : { width, height });
+    };
+    const dismissAiError = useCallback(() => useAiSuggestionStore.setState({ aiError: null }), []);
 
     const fileActions = useEditorFileActions();
     useAutoSave(fileActions.saveCurrentFile);
@@ -35,18 +41,8 @@ export default function EditorScreen() {
         <GestureHandlerRootView style={styles.container}>
             <BottomSheetModalProvider>
                 <View
-                    style={[
-                        styles.canvas,
-                        {
-                            flexDirection: canvasConfig.style.flexDirection,
-                            justifyContent: canvasConfig.style.justifyContent,
-                            alignItems: canvasConfig.style.alignItems,
-                            flexWrap: canvasConfig.style.flexWrap,
-                            gap: canvasConfig.style.gap,
-                            padding: canvasConfig.style.padding,
-                            backgroundColor: canvasConfig.style.backgroundColor,
-                        },
-                    ]}
+                    onLayout={measureCanvas}
+                    style={[styles.canvas, canvasConfig.style]}
                 >
                     {componentTree.map((node) => (
                         <ComponentRenderer key={node.id} node={node} />
@@ -54,9 +50,9 @@ export default function EditorScreen() {
                 </View>
 
                 <BottomSheet onOpenTutorial={showTutorial} fileActions={fileActions} />
-                <AiPreviewOverlay />
-                <AiLoadingIndicator visible={aiLoading} />
-                <AiErrorToast message={aiError} onDismiss={() => useAiSuggestionStore.setState({ aiError: null })} />
+                <AiPreviewOverlay canvasSize={canvasSize} />
+                <AiLoadingIndicator visible={aiLoading && !showAiPreview} />
+                <AiErrorToast message={showAiPreview ? null : aiError} onDismiss={dismissAiError} />
                 <AiUndoToast visible={undoAvailable} onUndo={undoApply} onDismiss={dismissUndo} />
                 <TutorialOverlay visible={tutorialVisible} onDismiss={dismissTutorial} />
             </BottomSheetModalProvider>

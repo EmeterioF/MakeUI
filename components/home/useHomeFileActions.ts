@@ -30,6 +30,8 @@ export function useHomeFileActions() {
     const refreshAll = useCallback(() => {
         void refreshFiles();
         void loadProjects();
+        const { selectedProjectId, selectProject } = useProjectStore.getState();
+        if (selectedProjectId !== null) void selectProject(selectedProjectId);
     }, [refreshFiles, loadProjects]);
 
     useFocusEffect(
@@ -51,6 +53,7 @@ export function useHomeFileActions() {
 
     const handleOpen = useCallback(
         async (id: number) => {
+            const projectId = useProjectStore.getState().selectedProjectId;
             try {
                 const file = await getComponentFileById(id);
                 if (!file) {
@@ -61,6 +64,7 @@ export function useHomeFileActions() {
 
                 loadFile({
                     id: file.id,
+                    projectId,
                     fileName: file.file_name,
                     componentTree: file.component_tree,
                     canvasConfig: file.canvas_config,

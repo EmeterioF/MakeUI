@@ -47,6 +47,13 @@ export interface ComponentStyle {
     nestedScrollEnabled?: boolean;
 }
 
+// Older project files saved some scroll switches as strings.
+export function readScrollFlag(value: unknown): boolean | undefined {
+    if (value === true || value === 'true') return true;
+    if (value === false || value === 'false') return false;
+    return undefined;
+}
+
 export interface ComponentNode {
     id: string;
     type: ComponentType;
@@ -90,6 +97,7 @@ export interface CanvasState {
     startNewFile: (projectId?: number) => void;
     loadFile: (file: {
         id: number;
+        projectId?: number | null;
         fileName: string;
         componentTree: ComponentNode[];
         canvasConfig: CanvasConfig;

@@ -1,377 +1,317 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, ScrollView, Dimensions } from 'react-native';
-import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAiSuggestionStore, type AiSuggestion } from '@/editor/aiSuggestionStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
 import { AiBackupSheet } from './AiBackupSheet';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+type Size = { width: number; height: number };
+type Panel = 'options' | 'changes' | 'backup';
 
-export function AiPreviewOverlay() {
-  const {
-    aiSuggestions,
-    aiOriginalTree,
-    selectedIndex,
-    showAiPreview,
-    selectSuggestion,
-    applySuggestions,
-    applyWithBackup,
-    discardSuggestions,
-    fetchSuggestions,
-  } = useAiSuggestionStore();
-  const canvasConfig = useComponentNodeStore((s) => s.canvasConfig);
+export function AiPreviewOverlay({ canvasSize }: { canvasSize: Size }) {
+    const visible = useAiSuggestionStore((state) => state.showAiPreview);
+    const suggestions = useAiSuggestionStore((state) => state.aiSuggestions);
+    if (!visible || suggestions === null) return null;
 
-  const scrollRef = useRef<ScrollView>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [showBackupDialog, setShowBackupDialog] = useState(false);
+    return <LayoutComparison canvasSize={canvasSize} suggestions={suggestions} />;
+}
 
-  // Collapse the notes whenever the page changes so descriptions
-  // never cover the picture uninvited.
-  useEffect(() => {
-    setExpanded(false);
-  }, [selectedIndex]);
+function LayoutComparison({ canvasSize, suggestions }: {
+    canvasSize: Size;
+    suggestions: AiSuggestion[];
+}) {
+    const {
+        aiOriginalTree, aiOriginalCanvasConfig, aiLoading, aiError, selectedIndex,
+        selectSuggestion, applySuggestions, applyWithBackup, discardSuggestions, fetchSuggestions,
+    } = useAiSuggestionStore();
+    const canvasConfig = useComponentNodeStore((state) => state.canvasConfig);
+    const [stage, setStage] = useState<Size>({ width: 0, height: 0 });
+    const [panel, setPanel] = useState<Panel | null>(null);
+    const [savingCopy, setSavingCopy] = useState(false);
+    const pager = useRef<ScrollView>(null);
 
-  // A fresh set of suggestions always starts the pager back on Original.
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
-  }, [aiSuggestions]);
+    const selectedOption = suggestions[selectedIndex - 1];
+    const previewStyle = (aiOriginalCanvasConfig ?? canvasConfig).style;
+    const trees = [aiOriginalTree ?? [], ...suggestions.map(({ componentTree }) => componentTree)];
+    const optionPickerLabel = selectedOption
+        ? `Option ${selectedIndex} of ${suggestions.length}`
+        : 'Choose an option';
+    const sheetTitle = panel === 'options' ? 'Choose an option' : 'What changed';
+    const scale = canvasSize.width && canvasSize.height
+        ? Math.min(stage.width / canvasSize.width, stage.height / canvasSize.height, 1)
+        : 0;
 
-  if (!showAiPreview || !aiSuggestions) return null;
+    useEffect(() => {
+        if (stage.width === 0) return;
+        const index = useAiSuggestionStore.getState().selectedIndex;
+        pager.current?.scrollTo({ x: index * stage.width, animated: false });
+    }, [stage.width, stage.height, suggestions]);
 
-  const currentImprovements = selectedIndex > 0
-    ? (aiSuggestions[selectedIndex - 1]?.improvements ?? [])
-    : [];
+    const showPage = (index: number) => {
+        selectSuggestion(index);
+        pager.current?.scrollTo({ x: index * stage.width, animated: false });
+    };
 
-  // Each page is full screen width and uses the live canvas flex config,
-  // so the preview lays out exactly like the canvas draft (same wrapping,
-  // same flex stretching of stacked views). Only the available height
-  // differs (chrome rows above/below), so treat this as WYSIWYG for layout,
-  // not a pixel proof of the final canvas height.
-  const canvasPreviewStyle = {
-    flexDirection: canvasConfig.style.flexDirection,
-    justifyContent: canvasConfig.style.justifyContent,
-    alignItems: canvasConfig.style.alignItems,
-    flexWrap: canvasConfig.style.flexWrap,
-    gap: canvasConfig.style.gap,
-    padding: canvasConfig.style.padding,
-    backgroundColor: canvasConfig.style.backgroundColor,
-  };
+    const measureStage = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
+        setStage((current) => current.width === width && current.height === height ? current : { width, height });
+    };
 
-  const totalPages = 1 + aiSuggestions.length;
-  const currentLabel = selectedIndex === 0
-    ? 'Original'
-    : aiSuggestions[selectedIndex - 1]?.label || `Suggestion ${selectedIndex}`;
+    const close = () => {
+        if (savingCopy) return;
+        if (panel) setPanel(null);
+        else discardSuggestions();
+    };
 
-  const handleScroll = (event: any) => {
-    const contentOffset = event.nativeEvent.contentOffset.x;
-    const page = Math.round(contentOffset / SCREEN_WIDTH);
-    if (page !== selectedIndex) {
-      selectSuggestion(page);
-    }
-  };
+    const saveCopyAndApply = async (name: string) => {
+        setSavingCopy(true);
+        try {
+            await applyWithBackup(name);
+        } finally {
+            setSavingCopy(false);
+        }
+    };
 
-  const scrollToPage = (page: number) => {
-    scrollRef.current?.scrollTo({ x: page * SCREEN_WIDTH, animated: true });
-    selectSuggestion(page);
-  };
+    return (
+        <Modal animationType="fade" onRequestClose={close}>
+            <SafeAreaView style={styles.surface}>
+                <View style={styles.surface}>
+                    <View
+                        style={styles.surface}
+                        pointerEvents={panel ? 'none' : 'auto'}
+                        accessibilityElementsHidden={panel !== null}
+                        importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}
+                    >
+                        <View style={styles.header}>
+                            <Text accessibilityRole="header" style={styles.title}>Compare layouts</Text>
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={aiLoading ? 'Generating new options' : 'Regenerate options'}
+                                accessibilityState={{ disabled: aiLoading, busy: aiLoading }}
+                                disabled={aiLoading}
+                                style={styles.iconButton}
+                                onPress={() => { void fetchSuggestions(); }}
+                            >
+                                {aiLoading ? <ActivityIndicator color="#374151" /> : <Text style={styles.icon}>↻</Text>}
+                            </Pressable>
+                            <Pressable accessibilityRole="button" accessibilityLabel="Close preview" style={styles.iconButton} onPress={close}>
+                                <Text style={styles.icon}>×</Text>
+                            </Pressable>
+                        </View>
 
-  const handleRegenerate = async () => {
-    await fetchSuggestions();
-  };
+                        <View style={styles.comparisonControls}>
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: selectedIndex === 0, disabled: aiLoading }}
+                                aria-pressed={selectedIndex === 0}
+                                disabled={aiLoading}
+                                onPress={() => showPage(0)}
+                                style={[styles.comparisonButton, selectedIndex === 0 && styles.currentVersion]}
+                            >
+                                <Text style={[styles.controlLabel, selectedIndex === 0 && styles.currentVersionLabel]}>Original</Text>
+                            </Pressable>
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={selectedOption ? `${optionPickerLabel}. Choose an option` : optionPickerLabel}
+                                accessibilityState={{ expanded: panel === 'options', disabled: aiLoading || !suggestions.length }}
+                                disabled={aiLoading || !suggestions.length}
+                                onPress={() => setPanel('options')}
+                                style={[styles.comparisonButton, selectedOption && styles.currentVersion]}
+                            >
+                                <Text style={[styles.controlLabel, selectedOption && styles.currentVersionLabel]}>{optionPickerLabel}</Text>
+                                <Text aria-hidden style={[styles.controlLabel, selectedOption && styles.currentVersionLabel]}>▾</Text>
+                            </Pressable>
+                        </View>
 
-  const handleApplyWithBackup = (backupFileName: string) => {
-    setShowBackupDialog(false);
-    applyWithBackup(backupFileName);
-  };
+                        <View style={styles.workspace}>
+                            <View style={styles.stage} onLayout={measureStage}>
+                                {scale > 0 && (
+                                    <ScrollView
+                                        ref={pager}
+                                        horizontal
+                                        pagingEnabled
+                                        bounces={false}
+                                        scrollEnabled={!aiLoading}
+                                        showsHorizontalScrollIndicator={false}
+                                        onMomentumScrollEnd={({ nativeEvent: { contentOffset } }) => {
+                                            const index = Math.round(contentOffset.x / stage.width);
+                                            const page = Math.max(0, Math.min(index, trees.length - 1));
+                                            if (page !== selectedIndex) selectSuggestion(page);
+                                        }}
+                                    >
+                                        {trees.map((tree, index) => (
+                                            <View
+                                                key={index}
+                                                accessibilityElementsHidden={selectedIndex !== index}
+                                                importantForAccessibility={selectedIndex === index ? 'auto' : 'no-hide-descendants'}
+                                                style={[styles.page, { width: stage.width, height: stage.height }]}
+                                            >
+                                                <View style={[
+                                                    styles.frame,
+                                                    { width: canvasSize.width * scale, height: canvasSize.height * scale },
+                                                ]}>
+                                                    <View style={[
+                                                        styles.canvas, previewStyle,
+                                                        {
+                                                            width: canvasSize.width,
+                                                            height: canvasSize.height,
+                                                            transform: [{ scale }],
+                                                        },
+                                                    ]}>
+                                                        {tree.map((node) => <ComponentRenderer key={node.id} node={node} interactive={false} />)}
+                                                    </View>
+                                                </View>
+                                            </View>
+                                        ))}
+                                    </ScrollView>
+                                )}
+                            </View>
+                            {aiError && <Text accessibilityRole="alert" style={styles.error}>{aiError}</Text>}
+                        </View>
 
-  const handleApplyWithoutBackup = () => {
-    setShowBackupDialog(false);
-    applySuggestions();
-  };
+                        <View style={styles.footer}>
+                            {selectedOption?.improvements.length ? (
+                                <Pressable accessibilityRole="button" style={styles.notesButton} onPress={() => setPanel('changes')}>
+                                    <Text style={styles.notesButtonText}>What changed</Text>
+                                </Pressable>
+                            ) : null}
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: !selectedOption || aiLoading }}
+                                disabled={!selectedOption || aiLoading}
+                                onPress={() => setPanel('backup')}
+                                style={({ pressed }) => [
+                                    styles.apply,
+                                    (!selectedOption || aiLoading || pressed) && styles.applyDimmed,
+                                ]}
+                            >
+                                <Text style={styles.applyText}>Apply</Text>
+                            </Pressable>
+                        </View>
+                    </View>
 
-  const handleOpenBackupDialog = () => {
-    if (selectedIndex > 0) {
-      setShowBackupDialog(true);
-    }
-  };
-
-  const handleCloseBackupDialog = () => {
-    setShowBackupDialog(false);
-  };
-
-  return (
-    <Modal transparent animationType="fade">
-      <View style={styles.overlay}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.title}>AI Layout Suggestions</Text>
-            <View style={styles.headerActions}>
-              <Pressable
-                style={styles.headerBtn}
-                onPress={handleRegenerate}
-                accessibilityLabel="Regenerate suggestions"
-              >
-                <Text style={styles.headerBtnText}>↻</Text>
-              </Pressable>
-              <Pressable
-                style={styles.headerBtn}
-                onPress={discardSuggestions}
-                accessibilityLabel="Close"
-              >
-                <Text style={styles.headerBtnText}>✕</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.labelRow}>
-            <Text style={styles.pageLabel} numberOfLines={1}>
-              {currentLabel}
-            </Text>
-            <Text style={styles.pageCounter}>
-              {selectedIndex + 1} / {totalPages}
-            </Text>
-          </View>
-
-          <View style={styles.carouselContainer}>
-            <ScrollView
-              ref={scrollRef}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={handleScroll}
-              contentOffset={{ x: 0, y: 0 }}
-            >
-              <View style={styles.carouselPage}>
-                <View style={[styles.preview, canvasPreviewStyle]}>
-                  {aiOriginalTree?.map((node) => (
-                    <ComponentRenderer key={node.id} node={node} interactive={false} />
-                  ))}
+                    {(panel === 'options' || (panel === 'changes' && selectedOption)) && (
+                        <View style={styles.notesOverlay}>
+                            <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={`Dismiss ${sheetTitle.toLowerCase()}`} onPress={close} />
+                            <View style={styles.notesSheet} accessibilityViewIsModal>
+                                <View style={styles.notesHeader}>
+                                    <Text accessibilityRole="header" style={styles.notesTitle}>{sheetTitle}</Text>
+                                    <Pressable accessibilityRole="button" accessibilityLabel={panel === 'options' ? 'Close option picker' : 'Close change notes'} style={styles.iconButton} onPress={close}>
+                                        <Text style={styles.icon}>×</Text>
+                                    </Pressable>
+                                </View>
+                                {panel === 'options' ? (
+                                    <ScrollView accessibilityRole="radiogroup" style={styles.notesScroll}>
+                                        {suggestions.map((option, index) => {
+                                            const label = `Option ${index + 1}`;
+                                            const detail = option.label?.trim();
+                                            const checked = selectedIndex === index + 1;
+                                            return (
+                                                <Pressable
+                                                    key={label}
+                                                    accessibilityRole="radio"
+                                                    accessibilityLabel={detail && detail.toLowerCase() !== label.toLowerCase() ? `${label}, ${detail}` : label}
+                                                    aria-checked={checked}
+                                                    accessibilityState={{ checked }}
+                                                    onPress={() => {
+                                                        showPage(index + 1);
+                                                        setPanel(null);
+                                                    }}
+                                                    style={({ pressed }) => [styles.optionRow, (checked || pressed) && styles.selectedOptionRow]}
+                                                >
+                                                    <View style={styles.optionDetails}>
+                                                        <Text style={styles.optionLabel}>{label}</Text>
+                                                        {detail && detail.toLowerCase() !== label.toLowerCase() && (
+                                                            <Text style={styles.optionDetail} numberOfLines={2}>{detail}</Text>
+                                                        )}
+                                                    </View>
+                                                    {checked && <Text aria-hidden style={styles.optionLabel}>✓</Text>}
+                                                </Pressable>
+                                            );
+                                        })}
+                                    </ScrollView>
+                                ) : (
+                                    <ScrollView style={styles.notesScroll} contentContainerStyle={styles.notesList}>
+                                        {selectedOption?.improvements.map((note, index) => (
+                                            <Text key={index} style={styles.note}>• {note}</Text>
+                                        ))}
+                                    </ScrollView>
+                                )}
+                            </View>
+                        </View>
+                    )}
+                    {panel === 'backup' && (
+                        <AiBackupSheet
+                            busy={savingCopy}
+                            onClose={close}
+                            onApplyWithBackup={saveCopyAndApply}
+                            onApplyWithoutBackup={applySuggestions}
+                        />
+                    )}
                 </View>
-              </View>
-
-              {aiSuggestions.map((suggestion, index) => (
-                <View key={index} style={styles.carouselPage}>
-                  <View style={[styles.preview, canvasPreviewStyle]}>
-                    {suggestion.componentTree.map((node) => (
-                      <ComponentRenderer key={node.id} node={node} interactive={false} />
-                    ))}
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-
-          {currentImprovements.length > 0 && (
-            <View style={styles.whyBox}>
-              <Pressable
-                onPress={() => setExpanded((v) => !v)}
-                style={styles.whyToggle}
-                accessibilityRole="button"
-                accessibilityLabel={expanded ? 'Hide improvement notes' : 'Show improvement notes'}
-              >
-                <Text style={styles.whyToggleText}>
-                  Why this works {expanded ? '▴' : '▾'}
-                </Text>
-              </Pressable>
-              {expanded && (
-                <ScrollView
-                  style={styles.whyListScroll}
-                  contentContainerStyle={styles.whyList}
-                  showsVerticalScrollIndicator={false}
-                >
-                  {currentImprovements.map((item, i) => (
-                    <Text key={i} style={styles.whyItem}>• {item}</Text>
-                  ))}
-                </ScrollView>
-              )}
-            </View>
-          )}
-
-          <View style={styles.dotsRow}>
-            {Array.from({ length: totalPages }).map((_, index) => (
-              <Pressable
-                key={index}
-                onPress={() => scrollToPage(index)}
-                accessibilityLabel={`Go to ${index === 0 ? 'original' : `suggestion ${index}`}`}
-              >
-                <View
-                  style={[
-                    styles.dot,
-                    index === selectedIndex && styles.dotActive,
-                  ]}
-                />
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={styles.actions}>
-            <Pressable style={styles.discardBtn} onPress={discardSuggestions}>
-              <Text style={styles.discardText}>Discard</Text>
-            </Pressable>
-            {selectedIndex > 0 && (
-              <Pressable style={styles.applyBtn} onPress={handleOpenBackupDialog}>
-                <Text style={styles.applyText}>Apply</Text>
-              </Pressable>
-            )}
-          </View>
-        </View>
-      </View>
-
-      <AiBackupSheet
-        visible={showBackupDialog}
-        onClose={handleCloseBackupDialog}
-        onApplyWithBackup={handleApplyWithBackup}
-        onApplyWithoutBackup={handleApplyWithoutBackup}
-      />
-    </Modal>
-  );
+            </SafeAreaView>
+        </Modal>
+    );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  container: {
-    flex: 1,
-    width: '100%',
-    backgroundColor: '#fff',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  headerActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  headerBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#f0f0f0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerBtnText: {
-    fontSize: 18,
-    color: '#333',
-  },
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  pageLabel: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#007AFF',
-  },
-  pageCounter: {
-    fontSize: 13,
-    color: '#999',
-    marginLeft: 8,
-  },
-  carouselContainer: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  carouselPage: {
-    width: SCREEN_WIDTH,
-  },
-  preview: {
-    flex: 1,
-    width: '100%',
-  },
-  whyBox: {
-    borderTopWidth: 1,
-    borderTopColor: '#eee',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    maxHeight: 140,
-  },
-  whyToggle: {
-    alignSelf: 'flex-start',
-    paddingVertical: 4,
-  },
-  whyToggleText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#007AFF',
-  },
-  whyList: {
-    marginTop: 4,
-    gap: 6,
-    paddingHorizontal: 4,
-    paddingBottom: 8,
-  },
-  whyListScroll: {
-    maxHeight: 100,
-  },
-  whyItem: {
-    fontSize: 12,
-    color: '#555',
-    lineHeight: 18,
-    paddingRight: 8,
-  },
-  dotsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 10,
-    gap: 8,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#ddd',
-  },
-  dotActive: {
-    backgroundColor: '#007AFF',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  actions: {
-    flexDirection: 'row',
-    padding: 16,
-    gap: 12,
-  },
-  discardBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: '#f0f0f0',
-    alignItems: 'center',
-  },
-  discardText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#666',
-  },
-  applyBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: '#007AFF',
-    alignItems: 'center',
-  },
-  applyText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#fff',
-  },
+    surface: { flex: 1, backgroundColor: '#FFFFFF' },
+    header: {
+        minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12,
+        borderBottomWidth: 1, borderColor: '#E5E7EB',
+    },
+    title: { flex: 1, color: '#111827', fontSize: 18, fontWeight: '600' },
+    iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    icon: { color: '#374151', fontSize: 23 },
+    comparisonControls: {
+        flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8,
+        borderBottomWidth: 1, borderColor: '#E5E7EB',
+    },
+    comparisonButton: {
+        flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 8, paddingVertical: 6, gap: 6,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8,
+    },
+    currentVersion: { backgroundColor: '#111827', borderColor: '#111827' },
+    controlLabel: { flexShrink: 1, color: '#374151', fontSize: 14, fontWeight: '500' },
+    currentVersionLabel: { color: '#FFFFFF', fontWeight: '600' },
+    workspace: { flex: 1, backgroundColor: '#F9FAFB', padding: 12 },
+    stage: { flex: 1, minHeight: 0 },
+    page: { alignItems: 'center', justifyContent: 'center' },
+    frame: { overflow: 'hidden', outlineColor: '#E5E7EB', outlineWidth: 1, outlineStyle: 'solid' },
+    canvas: { position: 'absolute', top: 0, left: 0, transformOrigin: 'top left' },
+    error: {
+        position: 'absolute', left: 16, right: 16, bottom: 16, padding: 12, borderRadius: 8,
+        color: '#991B1B', backgroundColor: '#FEF2F2', fontSize: 14,
+    },
+    footer: {
+        minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 8,
+        paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderColor: '#E5E7EB',
+    },
+    notesButton: { minHeight: 44, justifyContent: 'center' },
+    notesButtonText: { color: '#374151', fontSize: 14, fontWeight: '500' },
+    apply: {
+        marginLeft: 'auto', minHeight: 44, minWidth: 92, paddingHorizontal: 20, borderRadius: 8,
+        alignItems: 'center', justifyContent: 'center', backgroundColor: '#111827',
+    },
+    applyDimmed: { opacity: 0.55 },
+    applyText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+    notesOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.28)' },
+    notesSheet: {
+        width: '100%', maxWidth: 520, maxHeight: '55%', alignSelf: 'center', backgroundColor: '#FFFFFF',
+        borderTopLeftRadius: 12, borderTopRightRadius: 12, paddingHorizontal: 16, paddingBottom: 20,
+    },
+    notesHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
+    notesTitle: { color: '#111827', fontSize: 16, fontWeight: '600' },
+    notesScroll: { flexGrow: 0, flexShrink: 1 },
+    notesList: { gap: 8 },
+    optionRow: {
+        minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12,
+        paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8,
+    },
+    selectedOptionRow: { backgroundColor: '#F3F4F6' },
+    optionDetails: { flex: 1, minWidth: 0, gap: 2 },
+    optionLabel: { color: '#111827', fontSize: 15, fontWeight: '600' },
+    optionDetail: { color: '#4B5563', fontSize: 13 },
+    note: { color: '#374151', fontSize: 14, lineHeight: 21 },
 });

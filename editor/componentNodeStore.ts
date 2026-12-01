@@ -93,10 +93,11 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
     },
 
     // Hydrate an existing saved file back into the editable editor state.
-    loadFile: ({ id, fileName, componentTree, canvasConfig }) => {
+    loadFile: ({ id, projectId = null, fileName, componentTree, canvasConfig }) => {
         set((state) => ({
             fileSession: state.fileSession + 1,
             currentFileId: id,
+            currentProjectId: projectId,
             currentFileName: fileName,
             componentTree,
             canvasConfig,

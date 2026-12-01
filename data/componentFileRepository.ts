@@ -1,4 +1,5 @@
-import * as SQLite from 'expo-sqlite';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { database } from './database';
 import type { CanvasConfig, ComponentNode } from '@/editor/componentNodeTypes';
 
 export type ComponentFileListItem = {
@@ -38,11 +39,10 @@ type ComponentFileRow = {
     updated_at: string;
 };
 
-const dbPromise = SQLite.openDatabaseAsync('makeui.db');
 let isInitialized = false;
 
-const ensureTable = async (): Promise<SQLite.SQLiteDatabase> => {
-    const db = await dbPromise;
+const ensureTable = async (): Promise<SQLiteDatabase> => {
+    const db = await database;
     if (!isInitialized) {
         await db.execAsync(`
             CREATE TABLE IF NOT EXISTS component_files (

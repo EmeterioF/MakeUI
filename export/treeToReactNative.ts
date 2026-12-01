@@ -1,4 +1,4 @@
-import type { CanvasConfig, ComponentNode, ComponentStyle } from '@/editor/componentNodeTypes';
+import { readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
 
 type RenderResult = {
     jsx: string;
@@ -20,14 +20,15 @@ const IMAGE_URI_PLACEHOLDER = 'YOUR_IMAGE_URL';
 
 // These are component props in React Native, not style properties. Emitting
 // them inside StyleSheet.create produces styles React Native silently ignores.
-const NON_STYLE_KEYS = new Set([
-    'layoutMode',
+const SCROLL_VIEW_PROPS = [
     'horizontal',
     'showsVerticalScrollIndicator',
     'showsHorizontalScrollIndicator',
     'bounces',
     'nestedScrollEnabled',
-]);
+] as const;
+
+const NON_STYLE_KEYS = new Set(['layoutMode', ...SCROLL_VIEW_PROPS]);
 
 // Text-only properties. A View/Pressable/ScrollView that receives them reads
 // fine to a beginner but never renders the way the canvas looked.
@@ -69,21 +70,11 @@ const styleNameFor = (type: ComponentNode['type'], context: RenderContext): stri
 const styleBlock = (styleName: string, entries: string[]): string[] =>
     entries.length ? [`    ${styleName}: {`, ...entries, '    },'] : [];
 
-const scrollViewProps = (style: ComponentStyle): string => {
-    const attrs: string[] = [];
-    if (style.horizontal !== undefined) attrs.push(`horizontal={${style.horizontal}}`);
-    if (style.showsVerticalScrollIndicator !== undefined) {
-        attrs.push(`showsVerticalScrollIndicator={${style.showsVerticalScrollIndicator}}`);
-    }
-    if (style.showsHorizontalScrollIndicator !== undefined) {
-        attrs.push(`showsHorizontalScrollIndicator={${style.showsHorizontalScrollIndicator}}`);
-    }
-    if (style.bounces !== undefined) attrs.push(`bounces={${style.bounces}}`);
-    if (style.nestedScrollEnabled !== undefined) {
-        attrs.push(`nestedScrollEnabled={${style.nestedScrollEnabled}}`);
-    }
-    return attrs.map((attr) => ` ${attr}`).join('');
-};
+const scrollViewProps = (style: ComponentStyle): string =>
+    SCROLL_VIEW_PROPS.map((key) => {
+        const value = readScrollFlag(style[key]);
+        return value === undefined ? '' : ` ${key}={${value}}`;
+    }).join('');
 
 const renderNode = (node: ComponentNode, context: RenderContext, depth = 2): RenderResult => {
     const styleName = styleNameFor(node.type, context);
@@ -123,8 +114,8 @@ const renderNode = (node: ComponentNode, context: RenderContext, depth = 2): Ren
                 `    ${labelStyleName}: {`,
                 `        color: ${toStyleValue(node.style.color ?? '#FFFFFF')},`,
                 `        fontSize: ${toStyleValue(node.style.fontSize ?? 14)},`,
-                '        fontWeight: \'600\',',
-                '        textAlign: \'center\',',
+                `        fontWeight: ${toStyleValue(node.style.fontWeight ?? '600')},`,
+                `        textAlign: ${toStyleValue(node.style.textAlign ?? 'center')},`,
                 '    },',
             ],
         };

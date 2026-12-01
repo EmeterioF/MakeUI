@@ -39,6 +39,7 @@ describe('canvas lifecycle', () => {
     store.getState().selectNode('a')
     store.getState().loadFile({
       id: 7,
+      projectId: 42,
       fileName: 'Home.tsx',
       componentTree: [view('a')],
       canvasConfig: {
@@ -54,6 +55,7 @@ describe('canvas lifecycle', () => {
     })
     const state = store.getState()
     expect(state.currentFileId).toBe(7)
+    expect(state.currentProjectId).toBe(42)
     expect(state.currentFileName).toBe('Home.tsx')
     expect(state.selectedID).toBeNull()
     expect(state.componentTree).toHaveLength(1)

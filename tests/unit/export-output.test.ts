@@ -164,6 +164,22 @@ describe('generated screen: style props land on the right element', () => {
     expect(offenders).toEqual([])
   })
 
+  it('keeps the configured label typography when exporting a button', () => {
+    const code = generate([{
+      id: 'b1', type: 'Button', x: 0, y: 0,
+      style: { fontSize: 18, fontWeight: '700', textAlign: 'left' },
+      content: 'Next',
+    }])
+    expect(code).toMatch(/button1Label: \{[^}]*fontSize: 18,[^}]*fontWeight: '700',[^}]*textAlign: 'left',/)
+  })
+
+  it('exports old string-valued scroll flags as boolean props', () => {
+    const oldStyle = { horizontal: 'false', bounces: 'true' } as unknown as ComponentNode['style']
+    const code = generate([{ id: 's1', type: 'ScrollView', x: 0, y: 0, style: oldStyle }])
+    expect(code).toContain('horizontal={false}')
+    expect(code).toContain('bounces={true}')
+  })
+
   it('emits ScrollView flags as props, not styles', () => {
     const scrollTree: ComponentNode[] = [
       {

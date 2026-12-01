@@ -1,10 +1,10 @@
-import * as SQLite from 'expo-sqlite';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { database } from './database';
 
-const dbPromise = SQLite.openDatabaseAsync('makeui.db');
 let isInitialized = false;
 
-const ensureTable = async (): Promise<SQLite.SQLiteDatabase> => {
-    const db = await dbPromise;
+const ensureTable = async (): Promise<SQLiteDatabase> => {
+    const db = await database;
     if (!isInitialized) {
         await db.execAsync(`
             CREATE TABLE IF NOT EXISTS app_settings (

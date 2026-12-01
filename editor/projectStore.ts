@@ -5,14 +5,15 @@ import {
     listProjects,
     listScreensByProjectId,
     updateProjectById as updateProjectInDb,
+    type ComponentFileListItem,
     type ProjectListItem,
 } from '@/data/componentFileRepository';
-import type { ComponentFileListItem } from '@/data/componentFileRepository';
 
 interface ProjectStore {
     projects: ProjectListItem[];
     selectedProjectId: number | null;
     currentScreens: ComponentFileListItem[];
+    screensLoading: boolean;
     isLoading: boolean;
 
     loadProjects: () => Promise<void>;
@@ -22,10 +23,13 @@ interface ProjectStore {
     deleteProject: (id: number) => Promise<void>;
 }
 
+let screensRequest = 0;
+
 export const useProjectStore = create<ProjectStore>((set, get) => ({
     projects: [],
     selectedProjectId: null,
     currentScreens: [],
+    screensLoading: false,
     isLoading: true,
 
     loadProjects: async () => {
@@ -41,16 +45,22 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     },
 
     selectProject: async (id) => {
-        set({ selectedProjectId: id });
+        const request = ++screensRequest;
         if (id === null) {
-            set({ currentScreens: [] });
+            set({ selectedProjectId: null, currentScreens: [], screensLoading: false });
             return;
+        }
+
+        if (get().selectedProjectId !== id) {
+            set({ selectedProjectId: id, currentScreens: [], screensLoading: true });
         }
         try {
             const screens = await listScreensByProjectId(id);
-            set({ currentScreens: screens });
+            if (request === screensRequest) set({ currentScreens: screens });
         } catch (error) {
-            console.error('Failed to load screens:', error);
+            if (request === screensRequest) console.error('Failed to load screens:', error);
+        } finally {
+            if (request === screensRequest) set({ screensLoading: false });
         }
     },
 
@@ -78,7 +88,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         try {
             await deleteProjectFromDb(id);
             if (get().selectedProjectId === id) {
-                set({ selectedProjectId: null, currentScreens: [] });
+                await get().selectProject(null);
             }
             await get().loadProjects();
         } catch (error) {

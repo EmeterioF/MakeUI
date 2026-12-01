@@ -1,23 +1,23 @@
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
-  Dimensions,
+  KeyboardAvoidingView,
+  Platform,
   Easing,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { cleanFileName } from '@/services/componentFileService';
 
-const SCREEN_HEIGHT = Dimensions.get('window').height;
-
 interface Props {
-  visible: boolean;
+  busy: boolean;
   onClose: () => void;
-  onApplyWithBackup: (backupFileName: string) => void;
+  onApplyWithBackup: (backupFileName: string) => Promise<void>;
   onApplyWithoutBackup: () => void;
 }
 
@@ -30,33 +30,36 @@ interface Props {
  * original.
  */
 export function AiBackupSheet({
-  visible,
+  busy,
   onClose,
   onApplyWithBackup,
   onApplyWithoutBackup,
 }: Props) {
+  const { height } = useWindowDimensions();
   const currentFileName = useComponentNodeStore((s) => s.currentFileName);
-  const defaultName = `${currentFileName.replace(/\.tsx$/, '')} (Original).tsx`;
+  const defaultName = `${currentFileName.replace(/\.tsx$/i, '')} (Original).tsx`;
 
   const [backupName, setBackupName] = React.useState(defaultName);
   const [error, setError] = React.useState<string | null>(null);
 
-  const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const translateY = useRef(new Animated.Value(height)).current;
+  const submitting = useRef(false);
 
   useEffect(() => {
-    if (visible) {
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [visible, translateY]);
+    const animation = Animated.timing(translateY, {
+      toValue: 0,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [translateY]);
 
   const close = () => {
+    if (submitting.current) return;
     Animated.timing(translateY, {
-      toValue: SCREEN_HEIGHT,
+      toValue: height,
       duration: 200,
       easing: Easing.in(Easing.cubic),
       useNativeDriver: true,
@@ -65,37 +68,47 @@ export function AiBackupSheet({
     });
   };
 
-  const handleApplyWithBackup = () => {
+  const handleApplyWithBackup = async () => {
+    if (submitting.current || !backupName.trim()) return;
     const cleaned = cleanFileName(backupName);
-    if (cleaned === currentFileName) {
-      setError('Backup name cannot be the same as the current file name.');
+    if (cleaned.toLowerCase() === cleanFileName(currentFileName).toLowerCase()) {
+      setError('Choose a different name for the copy.');
       return;
     }
+
+    submitting.current = true;
     setError(null);
-    onApplyWithBackup(cleaned);
+    try {
+      await onApplyWithBackup(cleaned);
+    } catch {
+      setError('Could not save the copy. Try again.');
+    } finally {
+      submitting.current = false;
+    }
   };
 
-  if (!visible) return null;
-
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <KeyboardAvoidingView style={StyleSheet.absoluteFill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Pressable
         style={styles.backdrop}
         onPress={close}
+        disabled={busy}
         accessibilityLabel="Dismiss backup options"
       />
-      <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+      <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]} accessibilityViewIsModal>
         <View style={styles.grabber} />
 
-        <Text style={styles.title}>Save original design?</Text>
+        <Text accessibilityRole="header" style={styles.title}>Keep a copy of the original?</Text>
         <Text style={styles.body}>
-          Applying replaces your current design. Keep a copy of the original first?
+          Applying replaces your current layout.
         </Text>
 
         <View style={styles.field}>
           <Text style={styles.fieldLabel}>Backup file name</Text>
           <TextInput
             style={styles.input}
+            accessibilityLabel="Backup file name"
+            editable={!busy}
             value={backupName}
             onChangeText={(text) => {
               setBackupName(text);
@@ -105,31 +118,37 @@ export function AiBackupSheet({
             placeholderTextColor="#9CA3AF"
             autoCapitalize="none"
           />
-          {error && <Text style={styles.errorText}>{error}</Text>}
+          {error && <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>}
         </View>
 
         <Pressable
-          style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.primaryBtn, (pressed || busy || !backupName.trim()) && styles.pressed]}
+          disabled={busy || !backupName.trim()}
           onPress={handleApplyWithBackup}
         >
-          <Text style={styles.primaryText}>Save copy & Apply</Text>
+          <Text style={styles.primaryText}>{busy ? 'Saving copy…' : 'Save copy & apply'}</Text>
         </Pressable>
 
         <Pressable
           style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
-          onPress={onApplyWithoutBackup}
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={() => { if (!submitting.current) onApplyWithoutBackup(); }}
         >
-          <Text style={styles.secondaryText}>Apply without backup</Text>
+          <Text style={styles.secondaryText}>Apply without a copy</Text>
         </Pressable>
 
         <Pressable
           style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]}
+          accessibilityRole="button"
+          disabled={busy}
           onPress={close}
         >
           <Text style={styles.cancelText}>Cancel</Text>
         </Pressable>
       </Animated.View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -202,7 +221,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     paddingVertical: 15,
     borderRadius: 12,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#111827',
     alignItems: 'center',
     justifyContent: 'center',
   },

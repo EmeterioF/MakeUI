@@ -1,130 +1,109 @@
+import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { ComponentFileListItem as ComponentFileListItemType } from '@/data/componentFileRepository';
+import { getComponentFileById, type ComponentFileListItem as SavedScreen, type ComponentFileRecord } from '@/data/componentFileRepository';
+import ComponentRenderer from '@/renderer/componentRenderer';
 
 type Props = {
-    file: ComponentFileListItemType;
+    file: SavedScreen;
     onOpen: (id: number) => void;
-    onShare: (id: number) => void;
-    onDelete: (id: number) => void;
+    onMenu: (file: SavedScreen) => void;
 };
 
-const formatDate = (value: string): string => {
+const PREVIEW_WIDTH = 360;
+const PREVIEW_HEIGHT = 640;
+
+function formatDate(value: string) {
     const date = new Date(value.replace(' ', 'T'));
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-};
-
-export function ComponentFileListItem({ file, onOpen, onShare, onDelete }: Props) {
-    return (
-        <Pressable style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} onPress={() => onOpen(file.id)}>
-            <View style={styles.fileMark} />
-
-            <View style={styles.details}>
-                <Text style={styles.fileName} numberOfLines={1}>
-                    {file.file_name}
-                </Text>
-                <Text style={styles.meta} numberOfLines={1}>
-                    Updated {formatDate(file.updated_at)}
-                </Text>
-            </View>
-
-            <View style={styles.actions}>
-                <Pressable
-                    style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
-                    onPress={(event) => {
-                        event.stopPropagation();
-                        onShare(file.id);
-                    }}
-                >
-                    <Text style={styles.actionText}>SHARE</Text>
-                </Pressable>
-                <Pressable
-                    style={({ pressed }) => [styles.deleteButton, pressed && styles.actionPressed]}
-                    onPress={(event) => {
-                        event.stopPropagation();
-                        onDelete(file.id);
-                    }}
-                >
-                    <Text style={styles.deleteText}>DEL</Text>
-                </Pressable>
-            </View>
-        </Pressable>
-    );
+    return Number.isNaN(date.getTime())
+        ? value
+        : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+export const ComponentFileListItem = memo(function ComponentFileListItem({ file, onOpen, onMenu }: Props) {
+    const [record, setRecord] = useState<ComponentFileRecord | null | undefined>();
+    const [previewWidth, setPreviewWidth] = useState(0);
+    const name = file.file_name.replace(/\.tsx$/i, '') || file.file_name;
+    const scale = previewWidth / PREVIEW_WIDTH;
+
+    useEffect(() => {
+        let active = true;
+        void getComponentFileById(file.id)
+            .then((result) => { if (active) setRecord(result); })
+            .catch(() => { if (active) setRecord(null); });
+        return () => { active = false; };
+    }, [file]);
+
+    return (
+        <View style={styles.card}>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${name}`}
+                onPress={() => onOpen(file.id)}
+                style={({ pressed }) => pressed && styles.pressed}
+            >
+                <View
+                    style={styles.preview}
+                    onLayout={({ nativeEvent }) => setPreviewWidth(nativeEvent.layout.width)}
+                    pointerEvents="none"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    aria-hidden
+                >
+                    {scale > 0 && record && (
+                        <View style={[
+                            styles.canvas, record.canvas_config.style,
+                            { width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, transform: [{ scale }] },
+                        ]}>
+                            {record.component_tree.map((node) => (
+                                <ComponentRenderer key={node.id} node={node} interactive={false} />
+                            ))}
+                        </View>
+                    )}
+                    {record !== undefined && !record?.component_tree.length && (
+                        <View style={styles.previewMessage}>
+                            <Text style={styles.previewMessageText}>{record ? 'Blank screen' : 'Preview unavailable'}</Text>
+                        </View>
+                    )}
+                    <View style={styles.previewOutline} />
+                </View>
+                <View style={styles.caption}>
+                    <Text style={styles.name} numberOfLines={2}>{name}</Text>
+                    <Text style={styles.date} numberOfLines={1}>Updated {formatDate(file.updated_at)}</Text>
+                </View>
+            </Pressable>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Actions for ${name}`}
+                onPress={() => onMenu(file)}
+                style={({ pressed }) => [styles.menu, pressed && styles.pressed]}
+            >
+                <Text style={styles.menuIcon}>···</Text>
+            </Pressable>
+        </View>
+    );
+});
+
 const styles = StyleSheet.create({
-    row: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        minHeight: 72,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-        backgroundColor: '#FFFFFF',
+    card: { position: 'relative', minWidth: 0 },
+    pressed: { opacity: 0.76 },
+    preview: {
+        width: '100%', aspectRatio: 9 / 16, backgroundColor: '#FFFFFF',
+        borderRadius: 8, overflow: 'hidden',
     },
-    rowPressed: {
-        opacity: 0.86,
-        transform: [{ scale: 0.99 }],
+    previewOutline: {
+        ...StyleSheet.absoluteFillObject, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB',
     },
-    fileMark: {
-        width: 10,
-        height: 42,
-        borderRadius: 999,
-        backgroundColor: '#111827',
+    canvas: { position: 'absolute', top: 0, left: 0, transformOrigin: 'top left' },
+    previewMessage: {
+        ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', padding: 8,
     },
-    details: {
-        flex: 1,
-        minWidth: 0,
-        gap: 5,
+    previewMessageText: { fontSize: 12, textAlign: 'center', color: '#6B7280' },
+    caption: { minHeight: 66, justifyContent: 'center', paddingVertical: 8, paddingRight: 44, gap: 4 },
+    name: { color: '#111827', fontSize: 14, fontWeight: '600' },
+    date: { color: '#6B7280', fontSize: 11 },
+    menu: {
+        position: 'absolute', bottom: 11, right: 0, width: 44, height: 44,
+        alignItems: 'center', justifyContent: 'center',
     },
-    fileName: {
-        color: '#111827',
-        fontSize: 15,
-        fontWeight: '800',
-    },
-    meta: {
-        color: '#6B7280',
-        fontSize: 12,
-        fontWeight: '500',
-    },
-    actions: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    actionButton: {
-        minWidth: 58,
-        minHeight: 34,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#0EA5E9',
-        backgroundColor: '#E0F2FE',
-    },
-    deleteButton: {
-        minWidth: 44,
-        minHeight: 34,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#FECACA',
-        backgroundColor: '#FEF2F2',
-    },
-    actionPressed: {
-        opacity: 0.82,
-    },
-    actionText: {
-        color: '#075985',
-        fontSize: 10,
-        fontWeight: '800',
-    },
-    deleteText: {
-        color: '#B91C1C',
-        fontSize: 10,
-        fontWeight: '800',
-    },
+    menuIcon: { color: '#4B5563', fontSize: 23, lineHeight: 24, fontWeight: '600' },
 });

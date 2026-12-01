@@ -17,6 +17,7 @@
  *   </GestureDetector>
  */
 
+import { readScrollFlag } from '@/editor/componentNodeTypes';
 import React, { memo } from 'react';
 import { Image, ScrollView, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -31,16 +32,16 @@ type Props = {
      * When false, renders the node without gestures, selection visuals,
      * or layout reporting. Used for previews (e.g. AI suggestions) so a
      * preview can never select, drag, or corrupt the bounds of live
-     * editor nodes that share the same ids. Static per instance, so the
-     * early return below never violates hook order.
+     * editor nodes that share the same ids.
      */
     interactive?: boolean;
 };
 
 function ComponentRendererBase({ node, interactive = true }: Props) {
-    if (!interactive) {
-        return <PassiveNode node={node} />;
-    }
+    return interactive ? <InteractiveNode node={node} /> : <PassiveNode node={node} />;
+}
+
+function InteractiveNode({ node }: { node: ComponentNode }) {
     // Every node goes through the same wrapper pipeline:
     // GestureDetector catches taps/long-press drags,
     // Animated.View applies temporary drag movement,
@@ -90,10 +91,11 @@ function ComponentRendererBase({ node, interactive = true }: Props) {
                             onLayout={reportLayout}
                             style={s.scrollView}
                             contentContainerStyle={s.scrollViewContent}
-                            nestedScrollEnabled={node.style.nestedScrollEnabled}
-                            horizontal={node.style.horizontal}
-                            showsVerticalScrollIndicator={node.style.showsVerticalScrollIndicator}
-                            showsHorizontalScrollIndicator={node.style.showsHorizontalScrollIndicator}
+                            nestedScrollEnabled={readScrollFlag(node.style.nestedScrollEnabled)}
+                            horizontal={readScrollFlag(node.style.horizontal)}
+                            showsVerticalScrollIndicator={readScrollFlag(node.style.showsVerticalScrollIndicator)}
+                            showsHorizontalScrollIndicator={readScrollFlag(node.style.showsHorizontalScrollIndicator)}
+                            bounces={readScrollFlag(node.style.bounces)}
                         >
                             {node.children?.map((child) => (
                                 <ComponentRenderer key={child.id} node={child} />
@@ -120,7 +122,7 @@ function ComponentRendererBase({ node, interactive = true }: Props) {
                 <GestureDetector gesture={gesture}>
                     <Animated.View style={[...s.button, animatedStyle]}>
                         <View ref={layoutRef} onLayout={reportLayout}
-                              style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                              style={{ flex: 1, justifyContent: 'center', alignItems: 'stretch' }}>
                             <Text style={s.buttonLabel}>{node.content}</Text>
                         </View>
                     </Animated.View>
@@ -134,7 +136,7 @@ function ComponentRendererBase({ node, interactive = true }: Props) {
                         <View ref={layoutRef} onLayout={reportLayout} style={{ flex: 1 }}>
                             {node.content ? (
                                 <View pointerEvents="none" style={s.imageFill}>
-                                    <Image source={{ uri: node.content }} style={s.imageFill} />
+                                    <Image source={{ uri: node.content }} style={s.imageFill} resizeMode={s.imageResizeMode} />
                                 </View>
                             ) : (
                                 <View pointerEvents="none" style={s.imagePlaceholder}>
@@ -180,10 +182,11 @@ function PassiveNode({ node }: { node: ComponentNode }) {
                     <ScrollView
                         style={s.scrollView}
                         contentContainerStyle={s.scrollViewContent}
-                        nestedScrollEnabled={node.style.nestedScrollEnabled}
-                        horizontal={node.style.horizontal}
-                        showsVerticalScrollIndicator={node.style.showsVerticalScrollIndicator}
-                        showsHorizontalScrollIndicator={node.style.showsHorizontalScrollIndicator}
+                        nestedScrollEnabled={readScrollFlag(node.style.nestedScrollEnabled)}
+                        horizontal={readScrollFlag(node.style.horizontal)}
+                        showsVerticalScrollIndicator={readScrollFlag(node.style.showsVerticalScrollIndicator)}
+                        showsHorizontalScrollIndicator={readScrollFlag(node.style.showsHorizontalScrollIndicator)}
+                        bounces={readScrollFlag(node.style.bounces)}
                     >
                         {node.children?.map((child) => (
                             <PassiveNode key={child.id} node={child} />
@@ -193,12 +196,16 @@ function PassiveNode({ node }: { node: ComponentNode }) {
             );
 
         case 'Text':
-            return <Text style={s.text}>{node.content}</Text>;
+            return (
+                <View>
+                    <Text style={s.text}>{node.content}</Text>
+                </View>
+            );
 
         case 'Button':
             return (
                 <View style={s.button}>
-                    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'stretch' }}>
                         <Text style={s.buttonLabel}>{node.content}</Text>
                     </View>
                 </View>
@@ -210,7 +217,7 @@ function PassiveNode({ node }: { node: ComponentNode }) {
                     <View style={{ flex: 1 }}>
                         {node.content ? (
                             <View pointerEvents="none" style={s.imageFill}>
-                                <Image source={{ uri: node.content }} style={s.imageFill} />
+                                <Image source={{ uri: node.content }} style={s.imageFill} resizeMode={s.imageResizeMode} />
                             </View>
                         ) : (
                             <View pointerEvents="none" style={s.imagePlaceholder}>

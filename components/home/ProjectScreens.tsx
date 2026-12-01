@@ -1,0 +1,199 @@
+import { useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ComponentFileListItem as SavedScreen } from '@/data/componentFileRepository';
+import { ComponentFileListItem } from './ComponentFileListItem';
+
+type Props = {
+    name: string;
+    screens: SavedScreen[];
+    loading: boolean;
+    onBack: () => void;
+    onCreate: () => void;
+    onExport: () => Promise<void>;
+    onOpen: (id: number) => void;
+    onShare: (id: number) => Promise<void>;
+    onDelete: (id: number) => void;
+};
+
+const ink = '#111827';
+const galleryWidth = 720;
+
+export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExport, onOpen, onShare, onDelete }: Props) {
+    const [menu, setMenu] = useState<SavedScreen | null>(null);
+    const [exporting, setExporting] = useState(false);
+    const afterDismiss = useRef<(() => void) | null>(null);
+
+    const exportProject = async () => {
+        setExporting(true);
+        try {
+            await onExport();
+        } finally {
+            setExporting(false);
+        }
+    };
+
+    const canExport = !loading && screens.length > 0 && !exporting;
+
+    const chooseScreenAction = (action: (id: number) => void) => {
+        if (!menu) return;
+        const id = menu.id;
+        setMenu(null);
+        if (Platform.OS === 'ios') {
+            // The system share sheet or alert needs the menu's modal to finish dismissing first.
+            afterDismiss.current = () => action(id);
+        } else {
+            action(id);
+        }
+    };
+
+    return (
+        <View style={styles.surface}>
+            <View style={styles.header}>
+                <View style={styles.headerContent}>
+                    <View style={styles.nav}>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Back to projects"
+                            onPress={onBack}
+                            style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
+                        >
+                            <Text aria-hidden style={styles.navArrow}>←</Text>
+                            <Text style={styles.navText}>Projects</Text>
+                        </Pressable>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Export project"
+                            disabled={!canExport}
+                            onPress={exportProject}
+                            style={({ pressed }) => [styles.navButton, (!canExport || pressed) && styles.pressed]}
+                        >
+                            {exporting ? <ActivityIndicator color={ink} /> : <Text style={styles.exportLabel}>Export</Text>}
+                        </Pressable>
+                    </View>
+                    <View style={styles.titleRow}>
+                        <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>{name}</Text>
+                        <Pressable
+                            accessibilityRole="button"
+                            onPress={onCreate}
+                            style={({ pressed }) => [styles.create, pressed && styles.pressed]}
+                        >
+                            <Text aria-hidden style={styles.plus}>+</Text>
+                            <Text style={styles.createLabel}>New screen</Text>
+                        </Pressable>
+                    </View>
+                </View>
+            </View>
+
+            <FlatList
+                data={screens}
+                numColumns={2}
+                showsVerticalScrollIndicator={Platform.OS !== 'web'}
+                initialNumToRender={4}
+                keyExtractor={(screen) => String(screen.id)}
+                style={styles.list}
+                contentContainerStyle={styles.gallery}
+                ListEmptyComponent={(
+                    <View style={styles.empty}>
+                        {loading
+                            ? <ActivityIndicator accessibilityLabel="Loading screens" color={ink} />
+                            : <Text style={styles.emptyTitle}>No screens yet.</Text>}
+                    </View>
+                )}
+                renderItem={({ item }) => (
+                    <View style={styles.gridItem}>
+                        <ComponentFileListItem file={item} onOpen={onOpen} onMenu={setMenu} />
+                    </View>
+                )}
+            />
+
+            <Modal
+                transparent
+                visible={menu !== null}
+                animationType="fade"
+                onRequestClose={() => setMenu(null)}
+                onDismiss={() => {
+                    const action = afterDismiss.current;
+                    afterDismiss.current = null;
+                    action?.();
+                }}
+            >
+                <View style={styles.overlay}>
+                    <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Dismiss screen actions" onPress={() => setMenu(null)} />
+                    <View style={styles.actionSheet} accessibilityViewIsModal>
+                        <View style={styles.actionHeader}>
+                            <Text accessibilityRole="header" style={styles.actionTitle} numberOfLines={2}>{menu?.file_name.replace(/\.tsx$/i, '')}</Text>
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel="Close screen actions"
+                                onPress={() => setMenu(null)}
+                                style={styles.close}
+                            >
+                                <Text style={styles.closeText}>×</Text>
+                            </Pressable>
+                        </View>
+                        <Pressable
+                            accessibilityRole="button"
+                            style={styles.menuAction}
+                            onPress={() => chooseScreenAction((id) => { void onShare(id); })}
+                        >
+                            <Text style={styles.menuActionText}>Share code</Text>
+                        </Pressable>
+                        <Pressable
+                            accessibilityRole="button"
+                            style={styles.menuAction}
+                            onPress={() => chooseScreenAction(onDelete)}
+                        >
+                            <Text style={[styles.menuActionText, styles.delete]}>Delete screen</Text>
+                        </Pressable>
+                    </View>
+                </View>
+            </Modal>
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    surface: { flex: 1, backgroundColor: '#F9FAFB' },
+    header: { backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderColor: '#E5E7EB' },
+    headerContent: { width: '100%', maxWidth: galleryWidth, alignSelf: 'center', paddingHorizontal: 16 },
+    nav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    navButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingRight: 4 },
+    navArrow: { color: ink, fontSize: 19 },
+    navText: { color: '#4B5563', fontSize: 14, fontWeight: '500' },
+    exportLabel: { color: '#0369A1', fontSize: 14, fontWeight: '600' },
+    titleRow: {
+        minHeight: 56, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+        gap: 12, paddingBottom: 12,
+    },
+    title: { flex: 1, minWidth: 0, color: ink, fontSize: 23, fontWeight: '700', letterSpacing: -0.4 },
+    create: {
+        minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center',
+        borderRadius: 8, paddingHorizontal: 12, backgroundColor: ink,
+    },
+    createLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+    plus: { color: '#FFFFFF', fontSize: 18 },
+    pressed: { opacity: 0.55 },
+    list: { flex: 1 },
+    gallery: {
+        width: '100%', maxWidth: galleryWidth, alignSelf: 'center',
+        paddingHorizontal: 10, paddingTop: 16, paddingBottom: 24,
+    },
+    gridItem: { width: '50%', paddingHorizontal: 6, paddingBottom: 8 },
+    empty: { minHeight: 120, justifyContent: 'center', alignItems: 'center', padding: 16 },
+    emptyTitle: { color: '#6B7280', fontSize: 14 },
+    overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.32)' },
+    actionSheet: {
+        width: '100%', maxWidth: 480, paddingHorizontal: 16, paddingBottom: 24,
+        backgroundColor: '#FFFFFF', borderTopLeftRadius: 12, borderTopRightRadius: 12,
+    },
+    actionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 },
+    actionTitle: { flex: 1, color: ink, fontSize: 17, fontWeight: '600' },
+    close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    closeText: { color: ink, fontSize: 24 },
+    menuAction: {
+        minHeight: 52, borderTopWidth: 1, borderColor: '#E5E7EB',
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    },
+    menuActionText: { color: ink, fontSize: 15, fontWeight: '600' },
+    delete: { color: '#B91C1C' },
+});

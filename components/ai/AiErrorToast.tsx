@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { Text, StyleSheet, Animated } from 'react-native';
 
 interface Props {
   message: string | null;
@@ -12,13 +12,15 @@ export function AiErrorToast({ message, onDismiss }: Props) {
   useEffect(() => {
     if (message) {
       opacity.setValue(0);
-      Animated.sequence([
+      const animation = Animated.sequence([
         Animated.timing(opacity, { toValue: 1, duration: 300, useNativeDriver: true }),
         Animated.delay(3000),
         Animated.timing(opacity, { toValue: 0, duration: 300, useNativeDriver: true }),
-      ]).start(() => onDismiss());
+      ]);
+      animation.start(({ finished }) => { if (finished) onDismiss(); });
+      return () => animation.stop();
     }
-  }, [message, onDismiss]);
+  }, [message, onDismiss, opacity]);
 
   if (!message) return null;
 

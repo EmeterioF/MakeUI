@@ -1,22 +1,49 @@
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
 
 type NumericInputProps = {
+    label: string;
+    placeholder?: string;
+    showStepper: boolean;
     value: string;
     onChangeText: (text: string) => void;
     onStep: (delta: number) => void;
 };
 
-export function NumericInput({ value, onChangeText, onStep }: NumericInputProps) {
+export function NumericInput({ label, placeholder, showStepper, value, onChangeText, onStep }: NumericInputProps) {
+    const [draft, setDraft] = useState<string | null>(null);
+    const step = (delta: number) => {
+        setDraft(null);
+        onStep(delta);
+    };
+
     return (
         <View style={styles.stepContainer}>
-            <Pressable onPress={() => onStep(-1)} style={styles.stepBtn}>
-                <Text style={{ fontSize: 14, fontWeight: '600' }}>-</Text>
-            </Pressable>
-            <TextInput value={value} onChangeText={onChangeText} style={styles.inputSmall} keyboardType="numeric" />
-            <Pressable onPress={() => onStep(1)} style={styles.stepBtn}>
-                <Text style={{ fontSize: 14, fontWeight: '600' }}>+</Text>
-            </Pressable>
+            {showStepper && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${label}`} onPress={() => step(-1)} style={styles.stepBtn}>
+                    <Text style={{ fontSize: 14, fontWeight: '600' }}>-</Text>
+                </Pressable>
+            )}
+            <PropertyTextInput
+                accessibilityLabel={label}
+                placeholder={placeholder}
+                placeholderTextColor="#6B7280"
+                value={draft ?? value}
+                onBlur={() => setDraft(null)}
+                onChangeText={(text) => {
+                    setDraft(text);
+                    onChangeText(text);
+                }}
+                style={showStepper ? styles.inputSmall : styles.quickNumber}
+                keyboardType="numeric"
+            />
+            {showStepper && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${label}`} onPress={() => step(1)} style={styles.stepBtn}>
+                    <Text style={{ fontSize: 14, fontWeight: '600' }}>+</Text>
+                </Pressable>
+            )}
         </View>
     );
 }
