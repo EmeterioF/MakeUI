@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/constants/theme';
+import { colors, floating } from '@/constants/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -66,6 +66,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.bg,
         borderWidth: 1,
         borderColor: colors.border,
+        ...floating,
     },
     item: {
         flex: 1,
@@ -78,7 +79,6 @@ const styles = StyleSheet.create({
         backgroundColor: colors.surface,
     },
     pressed: {
-        opacity: 0.7,
         transform: [{ scale: 0.97 }],
     },
     disabled: {

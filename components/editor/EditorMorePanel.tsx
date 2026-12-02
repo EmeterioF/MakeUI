@@ -116,8 +116,7 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     pressed: {
-        opacity: 0.7,
-        transform: [{ scale: 0.98 }],
+        transform: [{ scale: 0.97 }],
     },
     disabled: {
         opacity: 0.6,
