@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
 import { ProjectScreens } from '@/components/home/ProjectScreens';
 import { useHomeFileActions } from '@/components/home/useHomeFileActions';
 import { useProjectStore } from '@/editor/projectStore';
 import type { ProjectListItem as ProjectSummary } from '@/data/componentFileRepository';
 import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAssets';
 import { colors } from '@/constants/theme';
+import { axisInFromLeft, axisInFromRight, axisOutToLeft, axisOutToRight, menuEnter, panelLayout, quickExit } from '@/constants/motion';
 
 function ProjectListItem({ project, onOpen, onDelete }: {
     project: ProjectSummary;
@@ -13,30 +17,35 @@ function ProjectListItem({ project, onOpen, onDelete }: {
     onDelete: (id: number, name: string) => void;
 }) {
     return (
-        <Pressable style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} onPress={() => onOpen(project.id)}>
-            <View style={styles.projectIcon}>
-                <View style={styles.phoneOutline} />
-            </View>
+        // Rows glide into place when a neighbour is deleted; they do not fade in on every visit.
+        <Animated.View layout={panelLayout} exiting={quickExit}>
+            <Pressable style={({ pressed }) => [styles.row, pressed && styles.pressed]} onPress={() => onOpen(project.id)}>
+                <View style={styles.projectIcon}>
+                    <View style={styles.phoneOutline} />
+                </View>
 
-            <View style={styles.details}>
-                <Text style={styles.fileName} numberOfLines={2}>
-                    {project.name}
-                </Text>
-                <Text style={styles.meta} numberOfLines={1}>
-                    {project.screen_count} screen{project.screen_count !== 1 ? 's' : ''}
-                </Text>
-            </View>
+                <View style={styles.details}>
+                    <Text style={styles.fileName} numberOfLines={2}>
+                        {project.name}
+                    </Text>
+                    <Text style={styles.meta} numberOfLines={1}>
+                        {project.screen_count} screen{project.screen_count !== 1 ? 's' : ''}
+                    </Text>
+                </View>
 
-            <Pressable
-                style={({ pressed }) => [styles.deleteButton, pressed && styles.actionPressed]}
-                onPress={(event) => {
-                    event.stopPropagation();
-                    onDelete(project.id, project.name);
-                }}
-            >
-                <Text style={styles.deleteText}>✕</Text>
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${project.name}`}
+                    style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+                    onPress={(event) => {
+                        event.stopPropagation();
+                        onDelete(project.id, project.name);
+                    }}
+                >
+                    <Ionicons name="trash-outline" size={20} color={colors.textSecondary} />
+                </Pressable>
             </Pressable>
-        </Pressable>
+        </Animated.View>
     );
 }
 
@@ -52,6 +61,17 @@ export default function HomeScreen() {
         // are instant, including on the very first tutorial open.
         preloadTutorialAssets();
     }, []);
+
+    useFocusEffect(useCallback(() => {
+        // Android Back returns from a project to the list instead of closing the app.
+        // Scoped to focus so it never intercepts Back inside the editor, which sits above this screen.
+        if (selectedProjectId === null) return;
+        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            void selectProject(null);
+            return true;
+        });
+        return () => subscription.remove();
+    }, [selectedProjectId, selectProject]));
 
     function renderProjectList() {
         if (projectsLoading) {
@@ -79,35 +99,40 @@ export default function HomeScreen() {
         ));
     }
 
+    // Both layers are absolutely filled so the outgoing and incoming screens overlap during the shared-axis move.
     if (selectedProjectId !== null) {
         return (
-            <ProjectScreens
-                key={selectedProjectId}
-                name={projects.find((project) => project.id === selectedProjectId)?.name ?? 'Project'}
-                screens={currentScreens}
-                loading={screensLoading}
-                onBack={() => { void selectProject(null); }}
-                onCreate={() => handleCreate(selectedProjectId)}
-                onExport={() => handleExportProject(selectedProjectId)}
-                onOpen={handleOpen}
-                onShare={handleShare}
-                onDelete={handleDelete}
-            />
+            <Animated.View key="project" entering={axisInFromRight} exiting={axisOutToRight} style={styles.screenLayer}>
+                <ProjectScreens
+                    key={selectedProjectId}
+                    name={projects.find((project) => project.id === selectedProjectId)?.name ?? 'Project'}
+                    screens={currentScreens}
+                    loading={screensLoading}
+                    onBack={() => { void selectProject(null); }}
+                    onCreate={() => handleCreate(selectedProjectId)}
+                    onExport={() => handleExportProject(selectedProjectId)}
+                    onOpen={handleOpen}
+                    onShare={handleShare}
+                    onDelete={handleDelete}
+                />
+            </Animated.View>
         );
     }
 
     return (
-        <View style={styles.safeArea}>
+        <Animated.View key="projects" entering={axisInFromLeft} exiting={axisOutToLeft} style={styles.screenLayer}>
             <View style={styles.header}>
                 <View style={styles.titleGroup}>
                     <Text style={styles.title}>Projects</Text>
                     <Text style={styles.subtitle}>{projects.length} project{projects.length !== 1 ? 's' : ''}</Text>
                 </View>
                 <Pressable
+                    accessibilityRole="button"
                     style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}
                     onPress={() => setShowCreateModal(true)}
                 >
-                    <Text style={styles.createButtonText}>NEW PROJECT</Text>
+                    <Ionicons name="add" size={18} color={colors.bg} />
+                    <Text style={styles.createButtonText}>New project</Text>
                 </Pressable>
             </View>
 
@@ -129,8 +154,8 @@ export default function HomeScreen() {
                         style={styles.modalBackdrop}
                         onPress={() => setShowCreateModal(false)}
                     />
-                    <View style={styles.modal}>
-                        <Text style={styles.modalTitle}>New Project</Text>
+                    <Animated.View entering={menuEnter} style={styles.modal}>
+                        <Text style={styles.modalTitle}>New project</Text>
                         <TextInput
                             style={styles.modalInput}
                             placeholder="Project name"
@@ -141,6 +166,7 @@ export default function HomeScreen() {
                         />
                         <View style={styles.modalActions}>
                             <Pressable
+                                accessibilityRole="button"
                                 style={({ pressed }) => [styles.modalButton, styles.modalCancelButton, pressed && styles.pressed]}
                                 onPress={() => {
                                     setShowCreateModal(false);
@@ -150,6 +176,7 @@ export default function HomeScreen() {
                                 <Text style={styles.modalCancelText}>Cancel</Text>
                             </Pressable>
                             <Pressable
+                                accessibilityRole="button"
                                 style={({ pressed }) => [styles.modalButton, styles.modalConfirmButton, pressed && styles.pressed]}
                                 onPress={async () => {
                                     const name = newProjectName.trim();
@@ -162,16 +189,16 @@ export default function HomeScreen() {
                                 <Text style={styles.modalConfirmText}>Create</Text>
                             </Pressable>
                         </View>
-                    </View>
+                    </Animated.View>
                 </KeyboardAvoidingView>
             </Modal>
-        </View>
+        </Animated.View>
     );
 }
 
 const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
+    screenLayer: {
+        ...StyleSheet.absoluteFillObject,
         backgroundColor: colors.bg,
     },
     header: {
@@ -192,7 +219,7 @@ const styles = StyleSheet.create({
     },
     title: {
         color: colors.text,
-        fontSize: 22,
+        fontSize: 24,
         fontWeight: '700',
         letterSpacing: -0.4,
     },
@@ -203,22 +230,22 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     createButton: {
-        minHeight: 36,
+        minHeight: 44,
         paddingHorizontal: 14,
+        flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 6,
         borderRadius: 10,
         backgroundColor: colors.text,
     },
     createButtonText: {
         color: colors.bg,
-        fontSize: 11,
-        fontWeight: '700',
-        letterSpacing: 0.3,
+        fontSize: 13,
+        fontWeight: '600',
     },
     pressed: {
-        opacity: 0.84,
-        transform: [{ scale: 0.98 }],
+        transform: [{ scale: 0.97 }],
     },
     scroll: {
         flex: 1,
@@ -257,13 +284,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        paddingHorizontal: 14,
+        paddingLeft: 14,
+        paddingRight: 6,
         paddingVertical: 14,
         borderRadius: 14,
         backgroundColor: colors.surface,
-    },
-    rowPressed: {
-        opacity: 0.8,
     },
     projectIcon: {
         width: 48,
@@ -299,19 +324,11 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     deleteButton: {
-        minWidth: 32,
-        minHeight: 32,
+        width: 48,
+        height: 48,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 8,
-    },
-    actionPressed: {
-        opacity: 0.6,
-    },
-    deleteText: {
-        color: colors.textSecondary,
-        fontSize: 12,
-        fontWeight: '600',
+        borderRadius: 12,
     },
     modalOverlay: {
         flex: 1,
@@ -351,7 +368,7 @@ const styles = StyleSheet.create({
         gap: 10,
     },
     modalButton: {
-        minHeight: 42,
+        minHeight: 44,
         paddingHorizontal: 20,
         alignItems: 'center',
         justifyContent: 'center',
