@@ -25,7 +25,7 @@
 
     import { useRef } from 'react';
     import { Gesture } from 'react-native-gesture-handler';
-    import { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+    import { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
     import * as Haptics from 'expo-haptics';
     import { useComponentNodeStore } from '@/editor/componentNodeStore';
     import { ComponentNode } from '@/editor/componentNodeTypes';
@@ -52,6 +52,8 @@ export function useGesture(node: ComponentNode) {
         // ── Drag offset (drives the visual translate during drag) ────────────────
         const translateX = useSharedValue(0);
         const translateY = useSharedValue(0);
+        // Scale while picked up: a small lift that springs back on release.
+        const lift = useSharedValue(1);
 
         // Best drop-target found during the current drag. Plain ref is safe because
         // .runOnJS(true) guarantees callbacks run on the JS thread.
@@ -92,6 +94,7 @@ export function useGesture(node: ComponentNode) {
                 // drag becomes active. A medium impact buzz tells the user the
                 // node is "picked up" and ready to move.
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                lift.value = withTiming(1.03, { duration: 150 });
             })
             .onUpdate(event => {
                 // Track visual drag position.
@@ -108,6 +111,7 @@ export function useGesture(node: ComponentNode) {
 
                 // 1) Commit the drop if we ended over a valid parent.
                 if (target !== null) {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     dropNodeIntoParent(node.id, target, event.translationX, event.translationY);
                 }
 
@@ -118,16 +122,21 @@ export function useGesture(node: ComponentNode) {
                 // 3) Reset the temporary visual translation.
                 // If reparenting succeeded, the node will re-render in its new parent,
                 // so this animation is effectively just cleanup.
-                translateX.value = withTiming(0, { duration: 150 });
-                translateY.value = withTiming(0, { duration: 150 });
+                translateX.value = withSpring(0, { duration: 400, dampingRatio: 0.8, velocity: event.velocityX });
+                translateY.value = withSpring(0, { duration: 400, dampingRatio: 0.8, velocity: event.velocityY });
+                lift.value = withSpring(1, { duration: 300, dampingRatio: 1 });
 
                 // Keep the moved node selected for immediate editing.
                 selectNode(node.id);
             })
-            .onFinalize(() => {
+            .onFinalize((_event, success) => {
                 // Runs if the gesture is cancelled mid-drag (e.g. incoming call).
-                translateX.value = withTiming(0, { duration: 150 });
-                translateY.value = withTiming(0, { duration: 150 });
+                // On success onEnd already springs the node home; resetting here would cut that spring short.
+                if (!success) {
+                    translateX.value = withSpring(0, { duration: 400, dampingRatio: 0.8 });
+                    translateY.value = withSpring(0, { duration: 400, dampingRatio: 0.8 });
+                    lift.value = withSpring(1, { duration: 300, dampingRatio: 1 });
+                }
                 clearDropTarget();
                 dropTargetRef.current = null;
             });
@@ -146,6 +155,7 @@ export function useGesture(node: ComponentNode) {
             transform: [
                 { translateX: translateX.value },
                 { translateY: translateY.value },
+                { scale: lift.value },
             ],
         }));
 

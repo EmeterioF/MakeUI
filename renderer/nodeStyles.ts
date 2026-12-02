@@ -1,18 +1,18 @@
 import { StyleSheet, TextStyle, ViewStyle } from 'react-native';
 import { ComponentNode } from '@/editor/componentNodeStore';
+import { colors } from '@/constants/theme';
 
 const base = StyleSheet.create({
     selected: {
         borderWidth: 2,
-        borderColor: '#4A90E2',
+        borderColor: colors.text,
         borderStyle: 'dashed',
-
     },
     dropTarget: {
         borderWidth: 2,
-        borderColor: '#10B981',
+        borderColor: colors.text,
         // borderStyle: 'dashed', used for figma like appearance of a parent
-        backgroundColor: 'rgba(16,185,129,0.08)',
+        backgroundColor: colors.selected,
     },
     buttonLabel: {
         color: '#fff',
