@@ -56,6 +56,19 @@ export function NumericInput({ label, placeholder, showStepper, value, onChangeT
                     <Ionicons name="add" size={18} color={colors.text} />
                 </Pressable>
             )}
+            {value !== '' && (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Reset ${label} to default`}
+                    onPress={() => {
+                        setDraft(null);
+                        onChangeText('');
+                    }}
+                    style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
+                >
+                    <Ionicons name="refresh-outline" size={18} color={colors.textSecondary} />
+                </Pressable>
+            )}
         </View>
     );
 }

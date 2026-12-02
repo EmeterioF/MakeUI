@@ -82,11 +82,6 @@ export const editPropsStyles = StyleSheet.create({
     },
 
     // Essentials / All switch, search, tabs
-    propertyNavigation: {
-        backgroundColor: colors.bg,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
-    },
     propertySearch: {
         paddingHorizontal: 16,
         paddingTop: 10,
@@ -143,10 +138,17 @@ export const editPropsStyles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    // Pinned bar under the switch and search; holds the tabs while All is shown.
+    navBar: {
+        backgroundColor: colors.bg,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+    },
     headerTabs: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         paddingHorizontal: 16,
+        paddingTop: 2,
         paddingBottom: 10,
         gap: 8,
     },
@@ -220,7 +222,8 @@ export const editPropsStyles = StyleSheet.create({
     propertyRow: {
         minHeight: 56,
         flexDirection: 'row',
-        alignItems: 'center',
+        // Top-aligned so the label stays beside its control when a select expands.
+        alignItems: 'flex-start',
         justifyContent: 'space-between',
         gap: 12,
         paddingHorizontal: 16,
@@ -235,6 +238,7 @@ export const editPropsStyles = StyleSheet.create({
     propertyLabelGroup: {
         flex: 1,
         minWidth: 0,
+        minHeight: 44,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
@@ -310,6 +314,12 @@ export const editPropsStyles = StyleSheet.create({
         height: 40,
         borderRadius: 12,
         backgroundColor: colors.surface,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    resetBtn: {
+        width: 36,
+        height: 40,
         alignItems: 'center',
         justifyContent: 'center',
     },

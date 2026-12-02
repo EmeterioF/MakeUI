@@ -82,7 +82,7 @@ export default function BottomSheet({ onOpenTutorial, fileActions }: {
             {addMenuOpen && <AddComponentMenu items={addMenuItems} onClose={() => setAddMenuOpen(false)} />}
 
             {selectedID && (
-                <EditorPanel heightPct={propertiesExpanded ? 62 : 38}>
+                <EditorPanel heightPct={propertiesExpanded ? 62 : 46}>
                     <BottomSheetContentEditProperties
                         onBack={() => selectNode(null)}
                         onDelete={() => deleteNode(selectedID)}

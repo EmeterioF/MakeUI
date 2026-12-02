@@ -154,11 +154,11 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
         <ScrollView
             ref={scroll}
             keyboardShouldPersistTaps="handled"
-            stickyHeaderIndices={showAll ? [0] : []}
+            // Only the tabs bar (second child) stays pinned; the switch and search scroll away.
+            stickyHeaderIndices={showAll && !isSearching ? [1] : []}
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
         >
-            <View style={styles.propertyNavigation}>
                 <View style={styles.propertySearch}>
                     <View accessibilityRole="tablist" style={styles.modeSwitch}>
                         <Pressable
@@ -203,6 +203,7 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
                     )}
                 </View>
 
+            <View style={styles.navBar}>
                 {showAll && !isSearching && (
                     <View accessibilityRole="tablist" style={styles.headerTabs}>
                         {sections.map((section) => (
