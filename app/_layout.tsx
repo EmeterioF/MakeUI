@@ -4,6 +4,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar, StyleSheet } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import AnimatedSplash from "@/components/splash/AnimatedSplash";
+import { colors } from "@/constants/theme";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -48,6 +49,6 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.bg,
   },
 });

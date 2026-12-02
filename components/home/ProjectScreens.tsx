@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ComponentFileListItem as SavedScreen } from '@/data/componentFileRepository';
+import { colors } from '@/constants/theme';
 import { ComponentFileListItem } from './ComponentFileListItem';
 
 type Props = {
@@ -15,7 +16,6 @@ type Props = {
     onDelete: (id: number) => void;
 };
 
-const ink = '#111827';
 const galleryWidth = 720;
 
 export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExport, onOpen, onShare, onDelete }: Props) {
@@ -67,7 +67,7 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
                             onPress={exportProject}
                             style={({ pressed }) => [styles.navButton, (!canExport || pressed) && styles.pressed]}
                         >
-                            {exporting ? <ActivityIndicator color={ink} /> : <Text style={styles.exportLabel}>Export</Text>}
+                            {exporting ? <ActivityIndicator color={colors.text} /> : <Text style={styles.exportLabel}>Export</Text>}
                         </Pressable>
                     </View>
                     <View style={styles.titleRow}>
@@ -95,7 +95,7 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
                 ListEmptyComponent={(
                     <View style={styles.empty}>
                         {loading
-                            ? <ActivityIndicator accessibilityLabel="Loading screens" color={ink} />
+                            ? <ActivityIndicator accessibilityLabel="Loading screens" color={colors.text} />
                             : <Text style={styles.emptyTitle}>No screens yet.</Text>}
                     </View>
                 )}
@@ -153,25 +153,25 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
 }
 
 const styles = StyleSheet.create({
-    surface: { flex: 1, backgroundColor: '#F9FAFB' },
-    header: { backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderColor: '#E5E7EB' },
+    surface: { flex: 1, backgroundColor: colors.bg },
+    header: { backgroundColor: colors.bg, borderBottomWidth: 1, borderColor: colors.border },
     headerContent: { width: '100%', maxWidth: galleryWidth, alignSelf: 'center', paddingHorizontal: 16 },
     nav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     navButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingRight: 4 },
-    navArrow: { color: ink, fontSize: 19 },
-    navText: { color: '#4B5563', fontSize: 14, fontWeight: '500' },
-    exportLabel: { color: '#0369A1', fontSize: 14, fontWeight: '600' },
+    navArrow: { color: colors.text, fontSize: 19 },
+    navText: { color: colors.textSecondary, fontSize: 14, fontWeight: '500' },
+    exportLabel: { color: colors.text, fontSize: 14, fontWeight: '600' },
     titleRow: {
         minHeight: 56, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
         gap: 12, paddingBottom: 12,
     },
-    title: { flex: 1, minWidth: 0, color: ink, fontSize: 23, fontWeight: '700', letterSpacing: -0.4 },
+    title: { flex: 1, minWidth: 0, color: colors.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.4 },
     create: {
         minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center',
-        borderRadius: 8, paddingHorizontal: 12, backgroundColor: ink,
+        borderRadius: 10, paddingHorizontal: 12, backgroundColor: colors.text,
     },
-    createLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-    plus: { color: '#FFFFFF', fontSize: 18 },
+    createLabel: { color: colors.bg, fontSize: 13, fontWeight: '600' },
+    plus: { color: colors.bg, fontSize: 18 },
     pressed: { opacity: 0.55 },
     list: { flex: 1 },
     gallery: {
@@ -180,20 +180,20 @@ const styles = StyleSheet.create({
     },
     gridItem: { width: '50%', paddingHorizontal: 6, paddingBottom: 8 },
     empty: { minHeight: 120, justifyContent: 'center', alignItems: 'center', padding: 16 },
-    emptyTitle: { color: '#6B7280', fontSize: 14 },
-    overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.32)' },
+    emptyTitle: { color: colors.textSecondary, fontSize: 14 },
+    overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: colors.scrim },
     actionSheet: {
         width: '100%', maxWidth: 480, paddingHorizontal: 16, paddingBottom: 24,
-        backgroundColor: '#FFFFFF', borderTopLeftRadius: 12, borderTopRightRadius: 12,
+        backgroundColor: colors.surface, borderTopLeftRadius: 18, borderTopRightRadius: 18,
     },
     actionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 },
-    actionTitle: { flex: 1, color: ink, fontSize: 17, fontWeight: '600' },
+    actionTitle: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '600' },
     close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    closeText: { color: ink, fontSize: 24 },
+    closeText: { color: colors.text, fontSize: 24 },
     menuAction: {
-        minHeight: 52, borderTopWidth: 1, borderColor: '#E5E7EB',
+        minHeight: 52, borderTopWidth: 1, borderColor: colors.border,
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     },
-    menuActionText: { color: ink, fontSize: 15, fontWeight: '600' },
-    delete: { color: '#B91C1C' },
+    menuActionText: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    delete: { color: colors.danger },
 });

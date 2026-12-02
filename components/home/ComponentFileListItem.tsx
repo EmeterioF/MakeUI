@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getComponentFileById, type ComponentFileListItem as SavedScreen, type ComponentFileRecord } from '@/data/componentFileRepository';
 import ComponentRenderer from '@/renderer/componentRenderer';
+import { colors } from '@/constants/theme';
 
 type Props = {
     file: SavedScreen;
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
         borderRadius: 8, overflow: 'hidden',
     },
     previewOutline: {
-        ...StyleSheet.absoluteFillObject, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB',
+        ...StyleSheet.absoluteFillObject, borderRadius: 8, borderWidth: 1, borderColor: colors.border,
     },
     canvas: { position: 'absolute', top: 0, left: 0, transformOrigin: 'top left' },
     previewMessage: {
@@ -99,11 +100,11 @@ const styles = StyleSheet.create({
     },
     previewMessageText: { fontSize: 12, textAlign: 'center', color: '#6B7280' },
     caption: { minHeight: 66, justifyContent: 'center', paddingVertical: 8, paddingRight: 44, gap: 4 },
-    name: { color: '#111827', fontSize: 14, fontWeight: '600' },
-    date: { color: '#6B7280', fontSize: 11 },
+    name: { color: colors.text, fontSize: 14, fontWeight: '600' },
+    date: { color: colors.textSecondary, fontSize: 11 },
     menu: {
         position: 'absolute', bottom: 11, right: 0, width: 44, height: 44,
         alignItems: 'center', justifyContent: 'center',
     },
-    menuIcon: { color: '#4B5563', fontSize: 23, lineHeight: 24, fontWeight: '600' },
+    menuIcon: { color: colors.textSecondary, fontSize: 23, lineHeight: 24, fontWeight: '600' },
 });

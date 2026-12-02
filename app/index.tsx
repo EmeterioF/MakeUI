@@ -5,6 +5,7 @@ import { useHomeFileActions } from '@/components/home/useHomeFileActions';
 import { useProjectStore } from '@/editor/projectStore';
 import type { ProjectListItem as ProjectSummary } from '@/data/componentFileRepository';
 import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAssets';
+import { colors } from '@/constants/theme';
 
 function ProjectListItem({ project, onOpen, onDelete }: {
     project: ProjectSummary;
@@ -14,7 +15,7 @@ function ProjectListItem({ project, onOpen, onDelete }: {
     return (
         <Pressable style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} onPress={() => onOpen(project.id)}>
             <View style={styles.projectIcon}>
-                <Text style={styles.projectIconText}>📁</Text>
+                <View style={styles.phoneOutline} />
             </View>
 
             <View style={styles.details}>
@@ -133,7 +134,7 @@ export default function HomeScreen() {
                         <TextInput
                             style={styles.modalInput}
                             placeholder="Project name"
-                            placeholderTextColor="#9CA3AF"
+                            placeholderTextColor={colors.textSecondary}
                             value={newProjectName}
                             onChangeText={setNewProjectName}
                             autoFocus
@@ -171,7 +172,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#F9FAFB',
+        backgroundColor: colors.bg,
     },
     header: {
         flexDirection: 'row',
@@ -182,34 +183,35 @@ const styles = StyleSheet.create({
         paddingTop: 12,
         paddingBottom: 14,
         borderBottomWidth: 1,
-        borderBottomColor: '#E5E7EB',
-        backgroundColor: '#FFFFFF',
+        borderBottomColor: colors.border,
+        backgroundColor: colors.bg,
     },
     titleGroup: {
         flex: 1,
         minWidth: 0,
     },
     title: {
-        color: '#111827',
-        fontSize: 20,
-        fontWeight: '800',
+        color: colors.text,
+        fontSize: 22,
+        fontWeight: '700',
+        letterSpacing: -0.4,
     },
     subtitle: {
-        color: '#9CA3AF',
-        fontSize: 12,
+        color: colors.textSecondary,
+        fontSize: 13,
         fontWeight: '500',
-        marginTop: 1,
+        marginTop: 2,
     },
     createButton: {
         minHeight: 36,
         paddingHorizontal: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 8,
-        backgroundColor: '#111827',
+        borderRadius: 10,
+        backgroundColor: colors.text,
     },
     createButtonText: {
-        color: '#FFFFFF',
+        color: colors.bg,
         fontSize: 11,
         fontWeight: '700',
         letterSpacing: 0.3,
@@ -233,19 +235,19 @@ const styles = StyleSheet.create({
         paddingHorizontal: 24,
     },
     emptyTitle: {
-        color: '#111827',
+        color: colors.text,
         fontSize: 18,
-        fontWeight: '800',
+        fontWeight: '700',
     },
     emptyCopy: {
-        color: '#6B7280',
+        color: colors.textSecondary,
         fontSize: 13,
         lineHeight: 19,
         textAlign: 'center',
         fontWeight: '500',
     },
     loadingText: {
-        color: '#6B7280',
+        color: colors.textSecondary,
         fontSize: 14,
         fontWeight: '500',
         textAlign: 'center',
@@ -257,24 +259,28 @@ const styles = StyleSheet.create({
         gap: 12,
         paddingHorizontal: 14,
         paddingVertical: 14,
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#F3F4F6',
+        borderRadius: 14,
+        backgroundColor: colors.surface,
     },
     rowPressed: {
         opacity: 0.8,
     },
     projectIcon: {
-        width: 40,
-        height: 40,
+        width: 48,
+        height: 48,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: 10,
-        backgroundColor: '#F9FAFB',
+        backgroundColor: colors.bg,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
-    projectIconText: {
-        fontSize: 20,
+    phoneOutline: {
+        width: 20,
+        height: 34,
+        borderRadius: 4,
+        borderWidth: 2,
+        borderColor: colors.text,
     },
     details: {
         flex: 1,
@@ -282,13 +288,13 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     fileName: {
-        color: '#111827',
-        fontSize: 15,
-        fontWeight: '700',
+        color: colors.text,
+        fontSize: 16,
+        fontWeight: '600',
         lineHeight: 20,
     },
     meta: {
-        color: '#9CA3AF',
+        color: colors.textSecondary,
         fontSize: 12,
         fontWeight: '500',
     },
@@ -303,7 +309,7 @@ const styles = StyleSheet.create({
         opacity: 0.6,
     },
     deleteText: {
-        color: '#D1D5DB',
+        color: colors.textSecondary,
         fontSize: 12,
         fontWeight: '600',
     },
@@ -314,35 +320,30 @@ const styles = StyleSheet.create({
     },
     modalBackdrop: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0,0,0,0.4)',
+        backgroundColor: colors.scrim,
     },
     modal: {
         width: '85%',
         maxWidth: 400,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
+        backgroundColor: colors.surface,
+        borderRadius: 18,
         padding: 24,
         gap: 20,
-        elevation: 8,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius: 12,
     },
     modalTitle: {
-        color: '#111827',
+        color: colors.text,
         fontSize: 20,
-        fontWeight: '800',
+        fontWeight: '700',
     },
     modalInput: {
         height: 48,
         borderWidth: 1,
-        borderColor: '#D1D5DB',
+        borderColor: colors.border,
         borderRadius: 10,
         paddingHorizontal: 14,
         fontSize: 16,
-        color: '#111827',
-        backgroundColor: '#F9FAFB',
+        color: colors.text,
+        backgroundColor: colors.bg,
     },
     modalActions: {
         flexDirection: 'row',
@@ -354,22 +355,22 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 8,
+        borderRadius: 10,
     },
     modalCancelButton: {
-        backgroundColor: '#F3F4F6',
+        backgroundColor: colors.bg,
     },
     modalCancelText: {
-        color: '#6B7280',
+        color: colors.textSecondary,
         fontSize: 14,
-        fontWeight: '700',
+        fontWeight: '600',
     },
     modalConfirmButton: {
-        backgroundColor: '#111827',
+        backgroundColor: colors.text,
     },
     modalConfirmText: {
-        color: '#FFFFFF',
+        color: colors.bg,
         fontSize: 14,
-        fontWeight: '700',
+        fontWeight: '600',
     },
 });
