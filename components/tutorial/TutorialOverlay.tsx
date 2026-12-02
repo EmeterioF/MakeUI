@@ -12,7 +12,9 @@ import {
     type NativeScrollEvent,
     type NativeSyntheticEvent,
 } from 'react-native';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors } from '@/constants/theme';
 import tutorialSteps from './tutorialSteps';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -159,7 +161,9 @@ export default function TutorialOverlay({ visible, onDismiss }: Props) {
                                 accessibilityRole="button"
                                 accessibilityLabel={`Step ${index + 1} of ${totalSteps}`}
                             >
-                                <View
+                                {/* The active dot stretches from 8 to 24 wide; the layout transition glides it there. */}
+                                <Animated.View
+                                    layout={LinearTransition.duration(200)}
                                     style={[
                                         styles.dot,
                                         index === currentIndex && styles.dotActive,
@@ -186,14 +190,14 @@ export default function TutorialOverlay({ visible, onDismiss }: Props) {
 const styles = StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: colors.scrim,
         justifyContent: 'center',
         alignItems: 'center',
     },
     container: {
         width: '92%',
         height: SCREEN_HEIGHT * 0.75,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: colors.bg,
         borderRadius: 20,
         overflow: 'hidden',
         paddingBottom: 16,
@@ -209,10 +213,10 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#111827',
+        color: colors.text,
     },
     skipBtn: {
-        minHeight: 32,
+        minHeight: 44,
         paddingHorizontal: 12,
         alignItems: 'center',
         justifyContent: 'center',
@@ -220,7 +224,7 @@ const styles = StyleSheet.create({
     skipText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#6B7280',
+        color: colors.textSecondary,
     },
     carouselWrapper: {
         flex: 1,
@@ -248,10 +252,10 @@ const styles = StyleSheet.create({
         width: 8,
         height: 8,
         borderRadius: 4,
-        backgroundColor: '#D1D5DB',
+        backgroundColor: colors.border,
     },
     dotActive: {
-        backgroundColor: '#007AFF',
+        backgroundColor: colors.text,
         width: 24,
         height: 8,
         borderRadius: 4,
@@ -262,15 +266,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: 12,
-        backgroundColor: '#111827',
+        backgroundColor: colors.text,
     },
     nextText: {
-        color: '#FFFFFF',
+        color: colors.bg,
         fontSize: 16,
         fontWeight: '600',
     },
     buttonPressed: {
-        opacity: 0.85,
         transform: [{ scale: 0.97 }],
     },
 });
