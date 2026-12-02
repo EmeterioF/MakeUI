@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { ButtonDefault, ImageDefault, ScrollViewDefault, TextDefault, ViewDefault } from '@/editor/defaultNodes';
+import { colors } from '@/constants/theme';
 import { cleanFileName } from '@/services/componentFileService';
 import type { useEditorFileActions } from '@/components/editor/useEditorFileActions';
 import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
@@ -55,7 +56,7 @@ export default function BottomSheetContentAddComponent({ onOpenCanvasSettings, o
                     accessibilityLabel="Screen file name"
                     returnKeyType="done"
                     placeholder="File name"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor={colors.textSecondary}
                     autoCapitalize="none"
                     autoCorrect={false}
                     style={styles.fileNameInput}
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: '700',
         letterSpacing: 0.8,
-        color: '#9CA3AF',
+        color: colors.textSecondary,
     },
     buttonGrid: {
         flexDirection: 'row',
@@ -143,10 +144,10 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: 10,
-        backgroundColor: '#111827',
+        backgroundColor: colors.text,
     },
     addButtonText: {
-        color: '#FFFFFF',
+        color: colors.bg,
         fontSize: 12,
         fontWeight: '700',
         letterSpacing: 0.3,
@@ -155,11 +156,11 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     saveStatus: {
-        color: '#6B7280',
+        color: colors.textSecondary,
         fontSize: 12,
     },
     saveError: {
-        color: '#B91C1C',
+        color: colors.danger,
     },
     fileNameInput: {
         minWidth: 0,
@@ -167,11 +168,11 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: '#E5E7EB',
-        color: '#111827',
+        borderColor: colors.border,
+        color: colors.text,
         fontSize: 14,
         fontWeight: '600',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: colors.bg,
     },
     utilityRow: {
         flexDirection: 'row',
@@ -184,12 +185,12 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: '#E5E7EB',
-        backgroundColor: '#F3F4F6',
+        borderColor: colors.border,
+        backgroundColor: colors.bg,
         paddingHorizontal: 8,
     },
     utilityBtnText: {
-        color: '#374151',
+        color: colors.text,
         fontSize: 12,
         fontWeight: '700',
         letterSpacing: 0.3,
@@ -199,13 +200,13 @@ const styles = StyleSheet.create({
         paddingVertical: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#007AFF',
+        backgroundColor: colors.text,
     },
     enhanceBtnDisabled: {
-        backgroundColor: '#94B8E6',
+        backgroundColor: 'rgba(0,0,0,0.3)',
     },
     enhanceBtnText: {
-        color: '#FFFFFF',
+        color: colors.bg,
         fontWeight: '700',
         fontSize: 14,
         letterSpacing: 0.5,
@@ -221,7 +222,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     footerBackText: {
-        color: '#6B7280',
+        color: colors.textSecondary,
         fontSize: 13,
         fontWeight: '600',
     },
@@ -231,12 +232,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: 8,
-        backgroundColor: '#F3F4F6',
+        backgroundColor: colors.bg,
         borderWidth: 1,
-        borderColor: '#E5E7EB',
+        borderColor: colors.border,
     },
     footerHelpText: {
-        color: '#374151',
+        color: colors.text,
         fontSize: 16,
         fontWeight: '700',
     },

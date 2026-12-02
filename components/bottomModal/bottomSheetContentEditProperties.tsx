@@ -4,6 +4,7 @@ import { BottomSheetScrollView, useBottomSheet } from '@gorhom/bottom-sheet';
 import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
 import { getPropertiesForComponent, getQuickProperties, searchProperties, type PropertyField, type PropertyGroup } from '@/components/bottomModal/editProperties';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
+import { colors } from '@/constants/theme';
 import { usePropertyEditor } from '@/components/bottomModal/editProperties/usePropertyEditor';
 import { PropertyFieldInput } from '@/components/bottomModal/editProperties/PropertyFieldInput';
 import type { ComponentType } from '@/editor/componentNodeTypes';
@@ -151,7 +152,7 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate }: Props 
                             <PropertyTextInput
                                 accessibilityLabel="Find a property"
                                 placeholder="Find a property"
-                                placeholderTextColor="#6B7280"
+                                placeholderTextColor={colors.textSecondary}
                                 autoCapitalize="none"
                                 autoCorrect={false}
                                 returnKeyType="search"

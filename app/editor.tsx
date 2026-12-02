@@ -15,6 +15,7 @@ import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
 import TutorialOverlay from '@/components/tutorial/TutorialOverlay';
 import { useTutorial } from '@/hooks/useTutorial';
 import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAssets';
+import { colors } from '@/constants/theme';
 
 export default function EditorScreen() {
     const componentTree = useComponentNodeStore((s) => s.componentTree);
@@ -63,7 +64,7 @@ export default function EditorScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.bg,
     },
     canvas: {
         flex: 1,

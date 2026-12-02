@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { SegmentedControl } from '@/components/bottomModal/common/SegmentedControl';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
+import { colors } from '@/constants/theme';
 
 type Props = {
     onBack: () => void;
@@ -102,32 +103,32 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     backBtnText: {
-        color: '#6B7280',
+        color: colors.textSecondary,
         fontSize: 13,
         fontWeight: '600',
     },
     title: {
         flex: 1,
-        color: '#111827',
+        color: colors.text,
         fontSize: 16,
-        fontWeight: '700',
+        fontWeight: '600',
     },
     canvasSection: {
         borderWidth: 1,
-        borderColor: '#E5E7EB',
-        borderRadius: 12,
+        borderColor: colors.border,
+        borderRadius: 14,
         padding: 14,
         gap: 12,
-        backgroundColor: '#F9FAFB',
+        backgroundColor: colors.bg,
     },
     settingRow: {
         gap: 6,
     },
     settingLabel: {
         fontSize: 11,
-        fontWeight: '700',
+        fontWeight: '600',
         letterSpacing: 0.6,
-        color: '#6B7280',
+        color: colors.textSecondary,
     },
     segmentedContainer: {
         flexDirection: 'row',
@@ -137,22 +138,22 @@ const styles = StyleSheet.create({
     segmentedItem: {
         paddingVertical: 8,
         paddingHorizontal: 12,
-        borderRadius: 8,
-        backgroundColor: '#FFFFFF',
+        borderRadius: 10,
+        backgroundColor: colors.bg,
         borderWidth: 1,
-        borderColor: '#E5E7EB',
+        borderColor: colors.border,
     },
     segmentedItemActive: {
-        backgroundColor: '#111827',
-        borderColor: '#111827',
+        backgroundColor: colors.text,
+        borderColor: colors.text,
     },
     segmentedText: {
-        color: '#374151',
+        color: colors.text,
         fontSize: 12,
         fontWeight: '600',
     },
     segmentedTextActive: {
-        color: '#FFFFFF',
+        color: colors.bg,
         fontWeight: '700',
     },
     pressed: {

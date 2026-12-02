@@ -6,6 +6,7 @@ import { ColorPickerInput } from '@/components/bottomModal/editProperties/inputs
 import { SelectInput } from '@/components/bottomModal/editProperties/inputs/SelectInput';
 import { ImagePickerInput } from '@/components/bottomModal/editProperties/inputs/ImagePickerInput';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
+import { colors } from '@/constants/theme';
 
 type PropertyFieldInputProps = {
     item: PropertyField;
@@ -73,7 +74,7 @@ export function PropertyFieldInput({ item, compact = false, value, onChange, onS
                 onChangeText={(text) => onChange(item.key, text, item.type)}
                 style={styles.input}
                 placeholder={item.hint ?? 'Enter text'}
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={colors.textSecondary}
             />
         </View>
     );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
+import { colors } from '@/constants/theme';
 
 type NumericInputProps = {
     label: string;
@@ -29,7 +30,7 @@ export function NumericInput({ label, placeholder, showStepper, value, onChangeT
             <PropertyTextInput
                 accessibilityLabel={label}
                 placeholder={placeholder}
-                placeholderTextColor="#6B7280"
+                placeholderTextColor={colors.textSecondary}
                 value={draft ?? value}
                 onBlur={() => setDraft(null)}
                 onChangeText={(text) => {
