@@ -1,5 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SegmentedControl } from '@/components/bottomModal/common/SegmentedControl';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { colors } from '@/constants/theme';
@@ -13,7 +12,7 @@ export default function BottomSheetContentCanvasSettings({ onBack }: Props) {
     const updateCanvasConfig = useComponentNodeStore((s) => s.updateCanvasConfig);
 
     return (
-        <BottomSheetScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
             <View style={styles.headerRow}>
                 <Pressable
                     style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
@@ -77,7 +76,7 @@ export default function BottomSheetContentCanvasSettings({ onBack }: Props) {
                     activeTextStyle={styles.segmentedTextActive}
                 />
             </View>
-        </BottomSheetScrollView>
+        </ScrollView>
     );
 }
 

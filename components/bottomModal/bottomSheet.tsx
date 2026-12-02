@@ -1,32 +1,27 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { BottomSheetModalComponent } from '@/components/bottomModal/bottomSheetModalComponent';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
 import type { useEditorFileActions } from '@/components/editor/useEditorFileActions';
 import { EditorToolbar } from '@/components/editor/EditorToolbar';
+import { EditorPanel } from '@/components/editor/EditorPanel';
+import { EditorMorePanel } from '@/components/editor/EditorMorePanel';
 import { AddComponentMenu } from '@/components/editor/AddComponentMenu';
 import { ButtonDefault, ImageDefault, ScrollViewDefault, TextDefault, ViewDefault } from '@/editor/defaultNodes';
-import BottomSheetContentAddComponent from '@/components/bottomModal/bottomSheetContentAddComponent';
 import BottomSheetContentCanvasSettings from '@/components/bottomModal/bottomSheetContentCanvasSettings';
 import BottomSheetContentEditProperties from '@/components/bottomModal/bottomSheetContentEditProperties';
 
-type SheetView = 'add' | 'canvasSettings' | 'edit';
+type Panel = 'canvasSettings' | 'more' | null;
 
-// Indexes into DEFAULT_SNAP_POINTS: 4 = 25%, 6 = 35%. Drawers stay short so the
-// canvas stays visible; users can still drag them up to a taller snap point.
-const SNAP_INDEX: Record<SheetView, number> = { add: 4, canvasSettings: 4, edit: 6 };
-
+// Editor chrome: floating toolbar plus on-demand floating panels. No drawers.
+// The properties panel shows whenever a component is selected.
 export default function BottomSheet({ onOpenTutorial, fileActions }: {
     onOpenTutorial: () => void;
     fileActions: ReturnType<typeof useEditorFileActions>;
 }) {
-    const sheetRef = useRef<BottomSheetModal>(null);
-    // The sheet starts closed so the canvas is visible; the toolbar opens it.
-    const [contentView, setContentView] = useState<SheetView>('add');
-    // View to open once a selection that is being cleared has finished clearing.
-    const pendingViewRef = useRef<SheetView | null>(null);
+    const [panel, setPanel] = useState<Panel>(null);
+    const [addMenuOpen, setAddMenuOpen] = useState(false);
+    const [propertiesExpanded, setPropertiesExpanded] = useState(false);
 
     const selectedID = useComponentNodeStore((s) => s.selectedID);
     const selectNode = useComponentNodeStore((s) => s.selectNode);
@@ -34,55 +29,37 @@ export default function BottomSheet({ onOpenTutorial, fileActions }: {
     const deleteNode = useComponentNodeStore((s) => s.deleteNode);
     const addNode = useComponentNodeStore((s) => s.addNode);
     const aiLoading = useAiSuggestionStore((s) => s.aiLoading);
-    const [addMenuOpen, setAddMenuOpen] = useState(false);
 
-    const openView = useCallback((target: SheetView) => {
-        setContentView(target);
-        sheetRef.current?.present();
-        sheetRef.current?.snapToIndex(SNAP_INDEX[target]);
-    }, []);
-
+    // Selecting a component hands the space to its properties panel.
     useEffect(() => {
         if (selectedID) {
-            openView('edit');
-            return;
+            setPanel(null);
+            setAddMenuOpen(false);
+        } else {
+            setPropertiesExpanded(false);
         }
-        const pending = pendingViewRef.current;
-        pendingViewRef.current = null;
-        if (pending) {
-            openView(pending);
-        } else if (contentView === 'edit') {
-            sheetRef.current?.dismiss();
-        }
-        // Only react to selection changes; openView is stable.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedID]);
 
-    const showView = (target: SheetView) => {
-        if (selectedID) {
-            pendingViewRef.current = target;
-            selectNode(null);
-        } else {
-            openView(target);
-        }
+    const closeAll = () => {
+        setPanel(null);
+        setAddMenuOpen(false);
     };
 
-    const handleBack = () => selectNode(null);
-    const handleDuplicate = () => {
-        if (selectedID) duplicateNode(selectedID);
+    const showPanel = (target: Exclude<Panel, null>) => {
+        if (selectedID) selectNode(null);
+        setAddMenuOpen(false);
+        setPanel((current) => (current === target ? null : target));
     };
-    const handleDelete = () => deleteNode(selectedID);
-    const handleOpenCanvasSettings = () => showView('canvasSettings');
-    const handleCanvasSettingsBack = () => showView('add');
 
     const toggleAddMenu = () => {
-        if (!addMenuOpen) sheetRef.current?.dismiss();
+        if (selectedID) selectNode(null);
+        setPanel(null);
         setAddMenuOpen((open) => !open);
     };
-    const closeAddMenu = () => setAddMenuOpen(false);
+
     const addAndClose = (node: typeof ViewDefault) => () => {
         addNode(node);
-        closeAddMenu();
+        setAddMenuOpen(false);
     };
 
     const addMenuItems = [
@@ -95,34 +72,39 @@ export default function BottomSheet({ onOpenTutorial, fileActions }: {
 
     const toolbarItems = [
         { label: 'Add', icon: 'add' as const, onPress: toggleAddMenu, active: addMenuOpen },
-        { label: 'Share', icon: 'share-social-outline' as const, onPress: () => { closeAddMenu(); void fileActions.saveAndShare(); }, disabled: fileActions.isSaving },
-        { label: 'Settings', icon: 'settings-outline' as const, onPress: () => { closeAddMenu(); handleOpenCanvasSettings(); } },
-        { label: 'AI', icon: 'sparkles-outline' as const, onPress: () => { closeAddMenu(); void useAiSuggestionStore.getState().fetchSuggestions(); }, disabled: aiLoading || fileActions.isSaving },
+        { label: 'Share', icon: 'share-social-outline' as const, onPress: () => { closeAll(); void fileActions.saveAndShare(); }, disabled: fileActions.isSaving },
+        { label: 'Settings', icon: 'settings-outline' as const, onPress: () => showPanel('canvasSettings'), active: panel === 'canvasSettings' },
+        { label: 'AI', icon: 'sparkles-outline' as const, onPress: () => { closeAll(); void useAiSuggestionStore.getState().fetchSuggestions(); }, disabled: aiLoading || fileActions.isSaving },
     ];
 
     return (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-            {addMenuOpen && <AddComponentMenu items={addMenuItems} onClose={closeAddMenu} />}
-            <EditorToolbar items={toolbarItems} onMore={() => { closeAddMenu(); showView('add'); }} />
-            <BottomSheetModalComponent ref={sheetRef} index={SNAP_INDEX[contentView]}>
-                {contentView === 'edit' && (
+            {addMenuOpen && <AddComponentMenu items={addMenuItems} onClose={() => setAddMenuOpen(false)} />}
+
+            {selectedID && (
+                <EditorPanel heightPct={propertiesExpanded ? 62 : 38}>
                     <BottomSheetContentEditProperties
-                        onBack={handleBack}
-                        onDelete={handleDelete}
-                        onDuplicate={handleDuplicate}
+                        onBack={() => selectNode(null)}
+                        onDelete={() => deleteNode(selectedID)}
+                        onDuplicate={() => duplicateNode(selectedID)}
+                        onExpandChange={setPropertiesExpanded}
                     />
-                )}
-                {contentView === 'canvasSettings' && (
-                    <BottomSheetContentCanvasSettings onBack={handleCanvasSettingsBack} />
-                )}
-                {contentView === 'add' && (
-                    <BottomSheetContentAddComponent
-                        fileActions={fileActions}
-                        onOpenCanvasSettings={handleOpenCanvasSettings}
-                        onOpenTutorial={onOpenTutorial}
-                    />
-                )}
-            </BottomSheetModalComponent>
+                </EditorPanel>
+            )}
+
+            {!selectedID && panel === 'canvasSettings' && (
+                <EditorPanel heightPct={34}>
+                    <BottomSheetContentCanvasSettings onBack={() => setPanel(null)} />
+                </EditorPanel>
+            )}
+
+            {!selectedID && panel === 'more' && (
+                <EditorPanel heightPct={30}>
+                    <EditorMorePanel fileActions={fileActions} onOpenTutorial={onOpenTutorial} />
+                </EditorPanel>
+            )}
+
+            <EditorToolbar items={toolbarItems} onMore={() => showPanel('more')} />
         </View>
     );
 }

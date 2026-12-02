@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View, type ScrollView } from 'react-native';
-import { BottomSheetScrollView, useBottomSheet } from '@gorhom/bottom-sheet';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
 import { getPropertiesForComponent, getQuickProperties, searchProperties, type PropertyField, type PropertyGroup } from '@/components/bottomModal/editProperties';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
@@ -13,6 +12,8 @@ type Props = {
     onBack: () => void;
     onDelete: () => void;
     onDuplicate: () => void;
+    // Lets the panel grow while all properties are shown.
+    onExpandChange?: (expanded: boolean) => void;
 };
 
 const COMPONENT_LABELS: Record<ComponentType, string> = {
@@ -26,7 +27,7 @@ export default function BottomSheetContentEditProperties(props: Props) {
     return <PropertiesSheet key={editor.selectedNode.id} type={editor.selectedNode.type} editor={editor} {...props} />;
 }
 
-function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate }: Props & {
+function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpandChange }: Props & {
     type: ComponentType;
     editor: ReturnType<typeof usePropertyEditor>;
 }) {
@@ -37,8 +38,6 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate }: Props 
     const [query, setQuery] = useState('');
     const [openGroups, setOpenGroups] = useState<string[]>([]);
     const scroll = useRef<ScrollView>(null);
-    const previousSnapIndex = useRef(0);
-    const { animatedIndex, expand, snapToIndex } = useBottomSheet();
     const activeSection = sections.find((section) => section.header === activeTab) ?? sections[0];
     const isSearching = showAll && query.trim().length > 0;
     const results = isSearching ? searchProperties(sections, query) : [];
@@ -50,13 +49,8 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate }: Props 
 
     const toggleDetails = () => {
         setShowAll(!showAll);
-        if (showAll) {
-            setQuery('');
-            snapToIndex(previousSnapIndex.current);
-        } else {
-            previousSnapIndex.current = Math.max(0, Math.round(animatedIndex.get()));
-            expand();
-        }
+        if (showAll) setQuery('');
+        onExpandChange?.(!showAll);
         scroll.current?.scrollTo({ y: 0, animated: false });
     };
 
@@ -115,7 +109,7 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate }: Props 
     }
 
     return (
-        <BottomSheetScrollView
+        <ScrollView
             ref={scroll}
             keyboardShouldPersistTaps="handled"
             stickyHeaderIndices={showAll ? [1] : []}
@@ -206,6 +200,6 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate }: Props 
                     </Text>
                 )
             ) : activeSection.groups.map((group) => renderGroup(group, activeSection.groups.length > 1))}
-        </BottomSheetScrollView>
+        </ScrollView>
     );
 }

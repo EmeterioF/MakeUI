@@ -1,5 +1,4 @@
-import { Platform, TextInput } from 'react-native';
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import { TextInput } from 'react-native';
 
-// React Native Web lacks the input focus API used by BottomSheetTextInput.
-export const PropertyTextInput = Platform.OS === 'web' ? TextInput : BottomSheetTextInput;
+// Plain TextInput: the editor uses floating panels now, not a bottom-sheet drawer.
+export const PropertyTextInput = TextInput;
