@@ -15,4 +15,13 @@ export const colors = {
     selected: 'rgba(0,0,0,0.06)',
 } as const;
 
+// Floating chrome (toolbar, panels, menus) sits over the canvas: a soft drop shadow, not a halo.
+export const floating = {
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+} as const;
+
 // Font family is intentionally not set: the system font is SF Pro on iOS.
