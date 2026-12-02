@@ -38,6 +38,9 @@ export function PropertyFieldInput({ item, compact = false, value, onChange, onS
         return (
             <Switch
                 accessibilityLabel={item.label}
+                trackColor={{ false: 'rgba(0,0,0,0.2)', true: colors.text }}
+                thumbColor={colors.bg}
+                ios_backgroundColor="rgba(0,0,0,0.2)"
                 value={value === '' ? item.defaultOn ?? false : value === 'true'}
                 onValueChange={(enabled) => onChange(item.key, String(enabled), item.type)}
             />

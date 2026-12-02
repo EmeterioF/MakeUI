@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Ionicons } from '@expo/vector-icons';
 import ColorPicker, { Panel1, Swatches } from 'reanimated-color-picker';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
+import { colors } from '@/constants/theme';
 
 type ColorPickerInputProps = {
     value: string;
@@ -22,8 +24,10 @@ export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
     return (
         <>
             <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Pick a colour"
                 onPress={openPicker}
-                style={[styles.colorButton, { backgroundColor: value || '#FFFFFF', borderColor: value ? '#333' : '#ddd' }]}
+                style={({ pressed }) => [styles.colorButton, { backgroundColor: value || '#FFFFFF' }, pressed && styles.pressed]}
             >
                 <Text style={styles.colorValue}>{value || 'Pick'}</Text>
             </Pressable>
@@ -38,9 +42,14 @@ export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
                     />
                     <View style={styles.colorPickerContainer} accessibilityViewIsModal>
                         <View style={styles.colorPickerHeader}>
-                            <Text style={styles.colorPickerTitle}>Pick a Color</Text>
-                            <Pressable onPress={() => setShowPicker(false)}>
-                                <Text style={styles.colorPickerClose}>X</Text>
+                            <Text style={styles.colorPickerTitle}>Pick a colour</Text>
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel="Close colour picker"
+                                onPress={() => setShowPicker(false)}
+                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                            >
+                                <Ionicons name="close" size={22} color={colors.text} />
                             </Pressable>
                         </View>
 
@@ -54,18 +63,23 @@ export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
                             </ColorPicker>
                         )}
 
-                        <View style={[styles.stepContainer, { justifyContent: 'flex-end', marginTop: 12 }]}>
-                            <Pressable style={styles.buttonSecondary} onPress={() => setShowPicker(false)}>
+                        <View style={styles.colorPickerActions}>
+                            <Pressable
+                                accessibilityRole="button"
+                                style={({ pressed }) => [styles.buttonSecondary, pressed && styles.pressed]}
+                                onPress={() => setShowPicker(false)}
+                            >
                                 <Text style={styles.buttonText}>Cancel</Text>
                             </Pressable>
                             <Pressable
-                                style={styles.buttonDanger}
+                                accessibilityRole="button"
+                                style={({ pressed }) => [styles.buttonPrimary, pressed && styles.pressed]}
                                 onPress={() => {
                                     onChange(draftColor.current);
                                     setShowPicker(false);
                                 }}
                             >
-                                <Text style={styles.buttonText}>Apply</Text>
+                                <Text style={styles.buttonPrimaryText}>Apply</Text>
                             </Pressable>
                         </View>
                     </View>

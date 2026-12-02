@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
+import { colors } from '@/constants/theme';
 
 type SelectInputProps = {
     label: string;
@@ -31,30 +33,34 @@ export function SelectInput({ label, value, options, optionLabels, defaultValue,
                 accessibilityState={{ expanded }}
                 accessibilityValue={{ text: selectedLabel }}
                 onPress={() => setExpanded((prev) => !prev)}
-                style={styles.selectButton}
+                style={({ pressed }) => [styles.selectButton, pressed && styles.pressed]}
             >
                 <Text style={styles.selectButtonText}>{selectedLabel}</Text>
-                <Text style={{ fontSize: 12 }}>v</Text>
+                <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
             </Pressable>
 
             {expanded && (
                 <View style={styles.selectDropdown}>
-                    {options.map((option) => (
-                        <Pressable
-                            key={option}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: selectedValue === option }}
-                            onPress={() => {
-                                onChange(option);
-                                setExpanded(false);
-                            }}
-                            style={[styles.selectOption, selectedValue === option && styles.selectOptionActive]}
-                        >
-                            <Text style={[styles.selectOptionText, selectedValue === option && styles.selectOptionTextActive]}>
-                                {optionLabel(option)}
-                            </Text>
-                        </Pressable>
-                    ))}
+                    {options.map((option) => {
+                        const selected = selectedValue === option;
+                        return (
+                            <Pressable
+                                key={option}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected }}
+                                onPress={() => {
+                                    onChange(option);
+                                    setExpanded(false);
+                                }}
+                                style={({ pressed }) => [styles.selectOption, selected && styles.selectOptionActive, pressed && styles.propertyPressed]}
+                            >
+                                <Text style={[styles.selectOptionText, selected && styles.selectOptionTextActive]}>
+                                    {optionLabel(option)}
+                                </Text>
+                                {selected && <Ionicons name="checkmark" size={18} color={colors.text} />}
+                            </Pressable>
+                        );
+                    })}
                 </View>
             )}
         </View>

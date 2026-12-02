@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
 import { colors } from '@/constants/theme';
@@ -23,8 +24,13 @@ export function NumericInput({ label, placeholder, showStepper, value, onChangeT
     return (
         <View style={styles.stepContainer}>
             {showStepper && (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${label}`} onPress={() => step(-1)} style={styles.stepBtn}>
-                    <Text style={{ fontSize: 14, fontWeight: '600' }}>-</Text>
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Decrease ${label}`}
+                    onPress={() => step(-1)}
+                    style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
+                >
+                    <Ionicons name="remove" size={18} color={colors.text} />
                 </Pressable>
             )}
             <PropertyTextInput
@@ -41,8 +47,13 @@ export function NumericInput({ label, placeholder, showStepper, value, onChangeT
                 keyboardType="numeric"
             />
             {showStepper && (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${label}`} onPress={() => step(1)} style={styles.stepBtn}>
-                    <Text style={{ fontSize: 14, fontWeight: '600' }}>+</Text>
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Increase ${label}`}
+                    onPress={() => step(1)}
+                    style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
+                >
+                    <Ionicons name="add" size={18} color={colors.text} />
                 </Pressable>
             )}
         </View>

@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { componentIcon, propertyIcon, sectionIcon } from '@/components/bottomModal/editProperties/propertyIcons';
 import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
 import { getPropertiesForComponent, getQuickProperties, searchProperties, type PropertyField, type PropertyGroup } from '@/components/bottomModal/editProperties';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
@@ -57,8 +59,13 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
     const renderField = (field: PropertyField) => (
         <View key={field.key} style={[styles.propertyRow, !showAll && styles.quickPropertyRow]}>
             <View style={styles.propertyLabelGroup}>
-                <Text style={styles.propertyLabel}>{field.label}</Text>
-                {showAll && field.description && <Text style={styles.propertyDescription}>{field.description}</Text>}
+                <View style={styles.rowIconSlot} accessibilityElementsHidden importantForAccessibility="no">
+                    {propertyIcon(field.key) && <Ionicons name={propertyIcon(field.key)!} size={18} color={colors.text} />}
+                </View>
+                <View style={styles.propertyLabelText}>
+                    <Text style={styles.propertyLabel}>{field.label}</Text>
+                    {showAll && field.description && <Text style={styles.propertyDescription}>{field.description}</Text>}
+                </View>
             </View>
             <PropertyFieldInput
                 item={field}
@@ -96,9 +103,13 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
                             <Text style={styles.groupTitle}>{group.title}</Text>
                             {summary && <Text style={styles.groupSummary} numberOfLines={1}>{summary}</Text>}
                         </View>
-                        <Text style={styles.groupChevron} accessibilityElementsHidden importantForAccessibility="no">
-                            {expanded ? '▴' : '▾'}
-                        </Text>
+                        <Ionicons
+                            name={expanded ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color={colors.textSecondary}
+                            accessibilityElementsHidden
+                            importantForAccessibility="no"
+                        />
                     </Pressable>
                 ) : showHeading ? (
                     <Text accessibilityRole="header" style={styles.groupHeading}>{group.title}</Text>
@@ -109,40 +120,69 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
     }
 
     return (
+        <View style={styles.scroll}>
+        <View style={styles.actionContainer}>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Back"
+                onPress={onBack}
+                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            >
+                <Ionicons name="chevron-back" size={24} color={colors.text} />
+            </Pressable>
+            <View style={styles.titleGroup}>
+                <Ionicons name={componentIcon(type)} size={20} color={colors.text} />
+                <Text accessibilityRole="header" numberOfLines={1} style={styles.panelTitle}>{COMPONENT_LABELS[type]} properties</Text>
+            </View>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Duplicate selected component"
+                onPress={onDuplicate}
+                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            >
+                <Ionicons name="copy-outline" size={22} color={colors.text} />
+            </Pressable>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Delete selected component"
+                onPress={onDelete}
+                style={({ pressed }) => [styles.iconButton, styles.iconButtonDanger, pressed && styles.pressed]}
+            >
+                <Ionicons name="trash-outline" size={22} color={colors.danger} />
+            </Pressable>
+        </View>
         <ScrollView
             ref={scroll}
             keyboardShouldPersistTaps="handled"
-            stickyHeaderIndices={showAll ? [1] : []}
+            stickyHeaderIndices={showAll ? [0] : []}
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
         >
-            <View style={styles.actionContainer}>
-                <Pressable accessibilityRole="button" onPress={onBack} style={styles.buttonSecondary}>
-                    <Text style={styles.buttonText}>← BACK</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={onDuplicate} style={styles.buttonSecondary}>
-                    <Text style={styles.buttonText}>Duplicate</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Delete selected component" onPress={onDelete} style={styles.buttonDanger}>
-                    <Text style={styles.buttonTextDanger}>Delete</Text>
-                </Pressable>
-            </View>
-
             <View style={styles.propertyNavigation}>
                 <View style={styles.propertySearch}>
-                    <View style={styles.propertyHeadingRow}>
-                        <Text accessibilityRole="header" style={styles.propertyHeading}>{COMPONENT_LABELS[type]} properties</Text>
+                    <View accessibilityRole="tablist" style={styles.modeSwitch}>
                         <Pressable
-                            accessibilityRole="button"
-                            accessibilityState={{ expanded: showAll }}
-                            onPress={toggleDetails}
-                            style={styles.propertyModeButton}
+                            accessibilityRole="tab"
+                            accessibilityState={{ selected: !showAll }}
+                            onPress={() => { if (showAll) toggleDetails(); }}
+                            style={({ pressed }) => [styles.modeSegment, !showAll && styles.modeSegmentActive, pressed && styles.pressed]}
                         >
-                            <Text style={styles.propertyModeText}>{showAll ? 'Show fewer' : 'More properties'}</Text>
+                            <Ionicons name="flash-outline" size={16} color={!showAll ? colors.bg : colors.textSecondary} />
+                            <Text style={[styles.modeText, !showAll && styles.modeTextActive]}>Essentials</Text>
+                        </Pressable>
+                        <Pressable
+                            accessibilityRole="tab"
+                            accessibilityState={{ selected: showAll }}
+                            onPress={() => { if (!showAll) toggleDetails(); }}
+                            style={({ pressed }) => [styles.modeSegment, showAll && styles.modeSegmentActive, pressed && styles.pressed]}
+                        >
+                            <Ionicons name="options-outline" size={16} color={showAll ? colors.bg : colors.textSecondary} />
+                            <Text style={[styles.modeText, showAll && styles.modeTextActive]}>All properties</Text>
                         </Pressable>
                     </View>
                     {showAll && (
                         <View style={styles.searchBox}>
+                            <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
                             <PropertyTextInput
                                 accessibilityLabel="Find a property"
                                 placeholder="Find a property"
@@ -156,7 +196,7 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
                             />
                             {query.length > 0 && (
                                 <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => changeQuery('')} style={styles.clearSearch}>
-                                    <Text style={styles.clearSearchText}>×</Text>
+                                    <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
                                 </Pressable>
                             )}
                         </View>
@@ -175,8 +215,13 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
                                     setActiveTab(section.header);
                                     scroll.current?.scrollTo({ y: 0, animated: false });
                                 }}
-                                style={[styles.tabButton, activeTab === section.header && styles.tabButtonActive]}
+                                style={({ pressed }) => [styles.tabButton, activeTab === section.header && styles.tabButtonActive, pressed && styles.pressed]}
                             >
+                                <Ionicons
+                                    name={sectionIcon(section.header, type)}
+                                    size={16}
+                                    color={activeTab === section.header ? colors.bg : colors.textSecondary}
+                                />
                                 <Text style={[styles.tabText, activeTab === section.header && styles.tabTextActive]}>
                                     {section.header}
                                 </Text>
@@ -201,5 +246,6 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
                 )
             ) : activeSection.groups.map((group) => renderGroup(group, activeSection.groups.length > 1))}
         </ScrollView>
+        </View>
     );
 }
