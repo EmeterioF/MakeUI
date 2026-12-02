@@ -44,9 +44,9 @@ export const propertyIcon = (key: string): IconName | undefined => PROPERTY_ICON
 const COMPONENT_ICONS: Record<ComponentType, IconName> = {
     View: 'grid-outline',
     Text: 'text-outline',
-    Button: 'navigate-outline',
+    Button: 'hand-left-outline',
     Image: 'image-outline',
-    ScrollView: 'swap-vertical-outline',
+    ScrollView: 'reorder-four-outline',
 };
 
 export const componentIcon = (type: ComponentType): IconName => COMPONENT_ICONS[type];

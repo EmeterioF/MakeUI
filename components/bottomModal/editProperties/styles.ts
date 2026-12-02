@@ -12,7 +12,6 @@ export const editPropsStyles = StyleSheet.create({
         paddingBottom: 24,
     },
     pressed: {
-        opacity: 0.7,
         transform: [{ scale: 0.97 }],
     },
 

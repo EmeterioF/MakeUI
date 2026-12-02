@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
 import type { useEditorFileActions } from '@/components/editor/useEditorFileActions';
@@ -7,6 +8,7 @@ import { EditorToolbar } from '@/components/editor/EditorToolbar';
 import { EditorPanel } from '@/components/editor/EditorPanel';
 import { EditorMorePanel } from '@/components/editor/EditorMorePanel';
 import { AddComponentMenu } from '@/components/editor/AddComponentMenu';
+import { componentIcon } from '@/components/bottomModal/editProperties/propertyIcons';
 import { ButtonDefault, ImageDefault, ScrollViewDefault, TextDefault, ViewDefault } from '@/editor/defaultNodes';
 import BottomSheetContentCanvasSettings from '@/components/bottomModal/bottomSheetContentCanvasSettings';
 import BottomSheetContentEditProperties from '@/components/bottomModal/bottomSheetContentEditProperties';
@@ -59,15 +61,16 @@ export default function BottomSheet({ onOpenTutorial, fileActions }: {
 
     const addAndClose = (node: typeof ViewDefault) => () => {
         addNode(node);
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         setAddMenuOpen(false);
     };
 
     const addMenuItems = [
-        { label: 'View', icon: 'grid-outline' as const, onPress: addAndClose(ViewDefault) },
-        { label: 'Text', icon: 'text-outline' as const, onPress: addAndClose(TextDefault) },
-        { label: 'Button', icon: 'navigate-outline' as const, onPress: addAndClose(ButtonDefault) },
-        { label: 'Image', icon: 'image-outline' as const, onPress: addAndClose(ImageDefault) },
-        { label: 'ScrollView', icon: 'swap-vertical-outline' as const, onPress: addAndClose(ScrollViewDefault) },
+        { label: 'View', icon: componentIcon('View'), onPress: addAndClose(ViewDefault) },
+        { label: 'Text', icon: componentIcon('Text'), onPress: addAndClose(TextDefault) },
+        { label: 'Button', icon: componentIcon('Button'), onPress: addAndClose(ButtonDefault) },
+        { label: 'Image', icon: componentIcon('Image'), onPress: addAndClose(ImageDefault) },
+        { label: 'ScrollView', icon: componentIcon('ScrollView'), onPress: addAndClose(ScrollViewDefault) },
     ];
 
     const toolbarItems = [
@@ -85,7 +88,10 @@ export default function BottomSheet({ onOpenTutorial, fileActions }: {
                 <EditorPanel heightPct={propertiesExpanded ? 62 : 46}>
                     <BottomSheetContentEditProperties
                         onBack={() => selectNode(null)}
-                        onDelete={() => deleteNode(selectedID)}
+                        onDelete={() => {
+                            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                            deleteNode(selectedID);
+                        }}
                         onDuplicate={() => duplicateNode(selectedID)}
                         onExpandChange={setPropertiesExpanded}
                     />

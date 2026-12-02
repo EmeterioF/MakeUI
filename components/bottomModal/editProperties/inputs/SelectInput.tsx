@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
 import { colors } from '@/constants/theme';
+import { quickExit } from '@/constants/motion';
+import { AnimatedChevron } from '@/components/common/AnimatedChevron';
 
 type SelectInputProps = {
     label: string;
@@ -36,11 +39,11 @@ export function SelectInput({ label, value, options, optionLabels, defaultValue,
                 style={({ pressed }) => [styles.selectButton, pressed && styles.pressed]}
             >
                 <Text style={styles.selectButtonText}>{selectedLabel}</Text>
-                <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+                <AnimatedChevron expanded={expanded} size={16} />
             </Pressable>
 
             {expanded && (
-                <View style={styles.selectDropdown}>
+                <Animated.View entering={FadeIn.duration(150)} exiting={quickExit} style={styles.selectDropdown}>
                     {options.map((option) => {
                         const selected = selectedValue === option;
                         return (
@@ -61,7 +64,7 @@ export function SelectInput({ label, value, options, optionLabels, defaultValue,
                             </Pressable>
                         );
                     })}
-                </View>
+                </Animated.View>
             )}
         </View>
     );

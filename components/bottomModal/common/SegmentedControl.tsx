@@ -35,16 +35,21 @@ export function SegmentedControl<T extends string>({
     return (
         <View style={rowStyle}>
             <Text style={labelStyle}>{title}</Text>
-            <View style={containerStyle}>
-                {options.map((option) => (
-                    <Pressable
-                        key={option.value}
-                        onPress={() => onChange(option.value)}
-                        style={[itemStyle, value === option.value && activeItemStyle]}
-                    >
-                        <Text style={[textStyle, value === option.value && activeTextStyle]}>{option.label}</Text>
-                    </Pressable>
-                ))}
+            <View style={containerStyle} accessibilityRole="radiogroup">
+                {options.map((option) => {
+                    const selected = value === option.value;
+                    return (
+                        <Pressable
+                            key={option.value}
+                            accessibilityRole="radio"
+                            accessibilityState={{ checked: selected }}
+                            onPress={() => onChange(option.value)}
+                            style={[itemStyle, selected && activeItemStyle]}
+                        >
+                            <Text style={[textStyle, selected && activeTextStyle]}>{option.label}</Text>
+                        </Pressable>
+                    );
+                })}
             </View>
         </View>
     );
