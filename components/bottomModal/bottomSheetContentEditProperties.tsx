@@ -1,11 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { componentIcon, propertyIcon, sectionIcon } from '@/components/bottomModal/editProperties/propertyIcons';
 import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
 import { getPropertiesForComponent, getQuickProperties, searchProperties, type PropertyField, type PropertyGroup } from '@/components/bottomModal/editProperties';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
 import { colors } from '@/constants/theme';
+import { quickExit } from '@/constants/motion';
+import { AnimatedChevron } from '@/components/common/AnimatedChevron';
 import { usePropertyEditor } from '@/components/bottomModal/editProperties/usePropertyEditor';
 import { PropertyFieldInput } from '@/components/bottomModal/editProperties/PropertyFieldInput';
 import type { ComponentType } from '@/editor/componentNodeTypes';
@@ -103,18 +106,17 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
                             <Text style={styles.groupTitle}>{group.title}</Text>
                             {summary && <Text style={styles.groupSummary} numberOfLines={1}>{summary}</Text>}
                         </View>
-                        <Ionicons
-                            name={expanded ? 'chevron-up' : 'chevron-down'}
-                            size={18}
-                            color={colors.textSecondary}
-                            accessibilityElementsHidden
-                            importantForAccessibility="no"
-                        />
+                        <AnimatedChevron expanded={expanded} />
                     </Pressable>
                 ) : showHeading ? (
                     <Text accessibilityRole="header" style={styles.groupHeading}>{group.title}</Text>
                 ) : null}
-                {expanded && group.fields.map(renderField)}
+                {expanded && (group.collapsed ? (
+                    // Only collapsible groups fade open: plain sections appear with the panel and should not animate every time it opens.
+                    <Animated.View entering={FadeIn.duration(160)} exiting={quickExit}>
+                        {group.fields.map(renderField)}
+                    </Animated.View>
+                ) : group.fields.map(renderField))}
             </View>
         );
     }

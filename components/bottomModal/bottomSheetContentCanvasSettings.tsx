@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { SegmentedControl } from '@/components/bottomModal/common/SegmentedControl';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { colors } from '@/constants/theme';
@@ -15,12 +16,14 @@ export default function BottomSheetContentCanvasSettings({ onBack }: Props) {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
             <View style={styles.headerRow}>
                 <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
                     style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
                     onPress={onBack}
                 >
-                    <Text style={styles.backBtnText}>BACK</Text>
+                    <Ionicons name="chevron-back" size={24} color={colors.text} />
                 </Pressable>
-                <Text style={styles.title}>Canvas Settings</Text>
+                <Text accessibilityRole="header" style={styles.title}>Canvas Settings</Text>
             </View>
             <View style={styles.canvasSection}>
                 <SegmentedControl
@@ -97,14 +100,10 @@ const styles = StyleSheet.create({
         gap: 10,
     },
     backBtn: {
-        minHeight: 32,
-        paddingHorizontal: 4,
+        width: 44,
+        height: 44,
+        alignItems: 'center',
         justifyContent: 'center',
-    },
-    backBtnText: {
-        color: colors.textSecondary,
-        fontSize: 13,
-        fontWeight: '600',
     },
     title: {
         flex: 1,
@@ -156,7 +155,6 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     pressed: {
-        opacity: 0.85,
         transform: [{ scale: 0.97 }],
     },
 });
