@@ -1,4 +1,5 @@
 import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native';
+import { colors, floating } from '@/constants/theme';
 
 export function AiLoadingIndicator({ visible }: { visible: boolean }) {
     if (!visible) return null;
@@ -7,7 +8,7 @@ export function AiLoadingIndicator({ visible }: { visible: boolean }) {
         <Modal transparent animationType="fade" onRequestClose={() => {}}>
             <View style={styles.overlay}>
                 <View style={styles.message} accessibilityLiveRegion="polite">
-                    <ActivityIndicator color="#111827" />
+                    <ActivityIndicator color={colors.text} />
                     <Text style={styles.text}>Generating layout options…</Text>
                 </View>
             </View>
@@ -18,11 +19,11 @@ export function AiLoadingIndicator({ visible }: { visible: boolean }) {
 const styles = StyleSheet.create({
     overlay: {
         flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20,
-        backgroundColor: 'rgba(0,0,0,0.32)',
+        backgroundColor: colors.scrim,
     },
     message: {
         flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18,
-        borderRadius: 12, backgroundColor: '#FFFFFF',
+        borderRadius: 14, backgroundColor: colors.bg, ...floating,
     },
-    text: { color: '#111827', fontSize: 15 },
+    text: { color: colors.text, fontSize: 15 },
 });

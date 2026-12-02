@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Text, StyleSheet, Animated } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
+import { colors, floating } from '@/constants/theme';
 
 interface Props {
   message: string | null;
@@ -8,14 +11,15 @@ interface Props {
 
 export function AiErrorToast({ message, onDismiss }: Props) {
   const opacity = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (message) {
       opacity.setValue(0);
       const animation = Animated.sequence([
-        Animated.timing(opacity, { toValue: 1, duration: 300, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }),
         Animated.delay(3000),
-        Animated.timing(opacity, { toValue: 0, duration: 300, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0, duration: 150, useNativeDriver: true }),
       ]);
       animation.start(({ finished }) => { if (finished) onDismiss(); });
       return () => animation.stop();
@@ -24,8 +28,13 @@ export function AiErrorToast({ message, onDismiss }: Props) {
 
   if (!message) return null;
 
+  const translateY = opacity.interpolate({
+    inputRange: [0, 1],
+    outputRange: [reduceMotion ? 0 : 12, 0],
+  });
+
   return (
-    <Animated.View style={[styles.toast, { opacity }]}>
+    <Animated.View style={[styles.toast, { opacity, transform: [{ translateY }] }]}>
       <Text style={styles.text}>{message}</Text>
     </Animated.View>
   );
@@ -34,16 +43,19 @@ export function AiErrorToast({ message, onDismiss }: Props) {
 const styles = StyleSheet.create({
   toast: {
     position: 'absolute',
-    top: 20,
-    left: 20,
-    right: 20,
-    backgroundColor: '#FF3B30',
-    borderRadius: 8,
-    padding: 12,
+    bottom: TOOLBAR_BOTTOM + TOOLBAR_HEIGHT + 8,
+    left: 16,
+    right: 16,
+    backgroundColor: colors.danger,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     alignItems: 'center',
+    zIndex: 50,
+    ...floating,
   },
   text: {
-    color: '#fff',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
 });
