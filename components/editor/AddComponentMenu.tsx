@@ -1,16 +1,24 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/constants/theme';
+import { colors, floating } from '@/constants/theme';
+import { menuEnter, quickExit } from '@/constants/motion';
 import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT, type IconName } from '@/components/editor/EditorToolbar';
 
 export type AddMenuItem = { label: string; icon: IconName; onPress: () => void };
 
-// Compact list above the toolbar (Figma "Add-menu"), so adding keeps the canvas visible.
+// Compact list above the toolbar (Figma "Add-menu"). It grows out of the Add button,
+// so adding keeps the canvas visible.
 export function AddComponentMenu({ items, onClose }: { items: AddMenuItem[]; onClose: () => void }) {
     return (
         <>
             <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close add menu" onPress={onClose} />
-            <View style={styles.menu} accessibilityRole="menu">
+            <Animated.View
+                entering={menuEnter}
+                exiting={quickExit}
+                accessibilityRole="menu"
+                style={[styles.menu, floating]}
+            >
                 {items.map((item, index) => (
                     <Pressable
                         key={item.label}
@@ -19,11 +27,13 @@ export function AddComponentMenu({ items, onClose }: { items: AddMenuItem[]; onC
                         onPress={item.onPress}
                         style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.rowPressed]}
                     >
-                        <Ionicons name={item.icon} size={20} color={colors.text} />
+                        <View style={styles.iconTile}>
+                            <Ionicons name={item.icon} size={18} color={colors.text} />
+                        </View>
                         <Text style={styles.rowText}>{item.label}</Text>
                     </Pressable>
                 ))}
-            </View>
+            </Animated.View>
         </>
     );
 }
@@ -39,13 +49,22 @@ const styles = StyleSheet.create({
         backgroundColor: colors.bg,
         borderWidth: 1,
         borderColor: colors.border,
+        transformOrigin: 'bottom left',
     },
     row: {
         minHeight: 48,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        paddingHorizontal: 16,
+        paddingHorizontal: 12,
+    },
+    iconTile: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.surface,
     },
     divider: {
         borderTopWidth: 1,

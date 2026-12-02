@@ -1,10 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Keyboard, Platform, StyleSheet, View } from 'react-native';
-import { colors } from '@/constants/theme';
+import { Keyboard, Platform, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { colors, floating } from '@/constants/theme';
+import { panelEnter, panelLayout, quickExit } from '@/constants/motion';
 import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
 
 // Floating card above the toolbar, same visual language as the toolbar.
 // Replaces the old bottom-sheet drawers. Lifts above the keyboard while typing.
+// The layout transition glides height changes (46% to 62%) and the keyboard lift.
 export function EditorPanel({ children, heightPct }: { children: ReactNode; heightPct: number }) {
     const [keyboardHeight, setKeyboardHeight] = useState(0);
 
@@ -22,9 +25,14 @@ export function EditorPanel({ children, heightPct }: { children: ReactNode; heig
     const bottom = keyboardHeight > 0 ? keyboardHeight + 8 : TOOLBAR_BOTTOM + TOOLBAR_HEIGHT + 8;
 
     return (
-        <View style={[styles.panel, { bottom, height: `${heightPct}%` }]}>
+        <Animated.View
+            entering={panelEnter}
+            exiting={quickExit}
+            layout={panelLayout}
+            style={[styles.panel, floating, { bottom, height: `${heightPct}%` }]}
+        >
             {children}
-        </View>
+        </Animated.View>
     );
 }
 
