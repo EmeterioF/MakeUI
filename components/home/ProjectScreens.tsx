@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { Ionicons } from '@expo/vector-icons';
 import type { ComponentFileListItem as SavedScreen } from '@/data/componentFileRepository';
 import { colors } from '@/constants/theme';
 import { ComponentFileListItem } from './ComponentFileListItem';
@@ -57,7 +59,7 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
                             onPress={onBack}
                             style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
                         >
-                            <Text aria-hidden style={styles.navArrow}>←</Text>
+                            <Ionicons name="chevron-back" size={20} color={colors.text} />
                             <Text style={styles.navText}>Projects</Text>
                         </Pressable>
                         <Pressable
@@ -77,7 +79,7 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
                             onPress={onCreate}
                             style={({ pressed }) => [styles.create, pressed && styles.pressed]}
                         >
-                            <Text aria-hidden style={styles.plus}>+</Text>
+                            <Ionicons name="add" size={18} color={colors.bg} />
                             <Text style={styles.createLabel}>New screen</Text>
                         </Pressable>
                     </View>
@@ -96,7 +98,12 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
                     <View style={styles.empty}>
                         {loading
                             ? <ActivityIndicator accessibilityLabel="Loading screens" color={colors.text} />
-                            : <Text style={styles.emptyTitle}>No screens yet.</Text>}
+                            : (
+                                <View style={styles.emptyCopy}>
+                                    <Text style={styles.emptyTitle}>No screens yet.</Text>
+                                    <Text style={styles.emptyHint}>Tap New screen to start one.</Text>
+                                </View>
+                            )}
                     </View>
                 )}
                 renderItem={({ item }) => (
@@ -119,7 +126,7 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
             >
                 <View style={styles.overlay}>
                     <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Dismiss screen actions" onPress={() => setMenu(null)} />
-                    <View style={styles.actionSheet} accessibilityViewIsModal>
+                    <Animated.View entering={SlideInDown.duration(260)} style={styles.actionSheet} accessibilityViewIsModal>
                         <View style={styles.actionHeader}>
                             <Text accessibilityRole="header" style={styles.actionTitle} numberOfLines={2}>{menu?.file_name.replace(/\.tsx$/i, '')}</Text>
                             <Pressable
@@ -128,7 +135,7 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
                                 onPress={() => setMenu(null)}
                                 style={styles.close}
                             >
-                                <Text style={styles.closeText}>×</Text>
+                                <Ionicons name="close" size={24} color={colors.text} />
                             </Pressable>
                         </View>
                         <Pressable
@@ -145,7 +152,7 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
                         >
                             <Text style={[styles.menuActionText, styles.delete]}>Delete screen</Text>
                         </Pressable>
-                    </View>
+                    </Animated.View>
                 </View>
             </Modal>
         </View>
@@ -158,7 +165,6 @@ const styles = StyleSheet.create({
     headerContent: { width: '100%', maxWidth: galleryWidth, alignSelf: 'center', paddingHorizontal: 16 },
     nav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     navButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingRight: 4 },
-    navArrow: { color: colors.text, fontSize: 19 },
     navText: { color: colors.textSecondary, fontSize: 14, fontWeight: '500' },
     exportLabel: { color: colors.text, fontSize: 14, fontWeight: '600' },
     titleRow: {
@@ -171,8 +177,7 @@ const styles = StyleSheet.create({
         borderRadius: 10, paddingHorizontal: 12, backgroundColor: colors.text,
     },
     createLabel: { color: colors.bg, fontSize: 13, fontWeight: '600' },
-    plus: { color: colors.bg, fontSize: 18 },
-    pressed: { opacity: 0.55 },
+    pressed: { transform: [{ scale: 0.97 }] },
     list: { flex: 1 },
     gallery: {
         width: '100%', maxWidth: galleryWidth, alignSelf: 'center',
@@ -180,7 +185,9 @@ const styles = StyleSheet.create({
     },
     gridItem: { width: '50%', paddingHorizontal: 6, paddingBottom: 8 },
     empty: { minHeight: 120, justifyContent: 'center', alignItems: 'center', padding: 16 },
-    emptyTitle: { color: colors.textSecondary, fontSize: 14 },
+    emptyCopy: { alignItems: 'center', gap: 4 },
+    emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
+    emptyHint: { color: colors.textSecondary, fontSize: 13 },
     overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: colors.scrim },
     actionSheet: {
         width: '100%', maxWidth: 480, paddingHorizontal: 16, paddingBottom: 24,
@@ -189,7 +196,6 @@ const styles = StyleSheet.create({
     actionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 },
     actionTitle: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '600' },
     close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    closeText: { color: colors.text, fontSize: 24 },
     menuAction: {
         minHeight: 52, borderTopWidth: 1, borderColor: colors.border,
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

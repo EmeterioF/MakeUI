@@ -86,7 +86,7 @@ export const ComponentFileListItem = memo(function ComponentFileListItem({ file,
 
 const styles = StyleSheet.create({
     card: { position: 'relative', minWidth: 0 },
-    pressed: { opacity: 0.76 },
+    pressed: { transform: [{ scale: 0.98 }] },
     preview: {
         width: '100%', aspectRatio: 9 / 16, backgroundColor: '#FFFFFF',
         borderRadius: 8, overflow: 'hidden',
@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
     previewMessage: {
         ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', padding: 8,
     },
-    previewMessageText: { fontSize: 12, textAlign: 'center', color: '#6B7280' },
+    previewMessageText: { fontSize: 12, textAlign: 'center', color: colors.textSecondary },
     caption: { minHeight: 66, justifyContent: 'center', paddingVertical: 8, paddingRight: 44, gap: 4 },
     name: { color: colors.text, fontSize: 14, fontWeight: '600' },
     date: { color: colors.textSecondary, fontSize: 11 },
