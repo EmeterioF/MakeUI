@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { cleanFileName } from '@/services/componentFileService';
+import { colors } from '@/constants/theme';
 
 interface Props {
   busy: boolean;
@@ -60,8 +61,9 @@ export function AiBackupSheet({
     if (submitting.current) return;
     Animated.timing(translateY, {
       toValue: height,
-      duration: 200,
-      easing: Easing.in(Easing.cubic),
+      duration: 180,
+      // Exits ease out too: the sheet should leave as decisively as it arrived.
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(({ finished }) => {
       if (finished) onClose();
@@ -115,7 +117,7 @@ export function AiBackupSheet({
               setError(null);
             }}
             placeholder={defaultName}
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
           />
           {error && <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>}
@@ -123,7 +125,11 @@ export function AiBackupSheet({
 
         <Pressable
           accessibilityRole="button"
-          style={({ pressed }) => [styles.primaryBtn, (pressed || busy || !backupName.trim()) && styles.pressed]}
+          style={({ pressed }) => [
+            styles.primaryBtn,
+            pressed && styles.pressed,
+            (busy || !backupName.trim()) && styles.disabled,
+          ]}
           disabled={busy || !backupName.trim()}
           onPress={handleApplyWithBackup}
         >
@@ -155,14 +161,14 @@ export function AiBackupSheet({
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: colors.scrim,
   },
   sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#fff',
+    backgroundColor: colors.bg,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingHorizontal: 20,
@@ -178,19 +184,19 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#D1D5DB',
+    backgroundColor: colors.border,
     alignSelf: 'center',
     marginBottom: 14,
   },
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#111',
+    color: colors.text,
   },
   body: {
     marginTop: 6,
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     lineHeight: 20,
   },
   field: {
@@ -200,52 +206,55 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#555',
+    color: colors.textSecondary,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: '#111',
-    backgroundColor: '#FAFAFA',
+    color: colors.text,
+    backgroundColor: colors.surface,
   },
   errorText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#E53E3E',
+    color: colors.danger,
   },
   primaryBtn: {
     marginTop: 18,
+    minHeight: 48,
     paddingVertical: 15,
     borderRadius: 12,
-    backgroundColor: '#111827',
+    backgroundColor: colors.text,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.bg,
   },
   secondaryBtn: {
     marginTop: 10,
+    minHeight: 48,
     paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#374151',
+    color: colors.text,
   },
   cancelBtn: {
     marginTop: 6,
+    minHeight: 44,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -253,9 +262,12 @@ const styles = StyleSheet.create({
   cancelText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#6B7280',
+    color: colors.textSecondary,
   },
   pressed: {
-    opacity: 0.75,
+    transform: [{ scale: 0.97 }],
+  },
+  disabled: {
+    opacity: 0.4,
   },
 });

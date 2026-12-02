@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAiSuggestionStore, type AiSuggestion } from '@/editor/aiSuggestionStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
+import { colors } from '@/constants/theme';
 import { AiBackupSheet } from './AiBackupSheet';
 
 type Size = { width: number; height: number };
@@ -89,13 +92,20 @@ function LayoutComparison({ canvasSize, suggestions }: {
                                 accessibilityLabel={aiLoading ? 'Generating new options' : 'Regenerate options'}
                                 accessibilityState={{ disabled: aiLoading, busy: aiLoading }}
                                 disabled={aiLoading}
-                                style={styles.iconButton}
+                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
                                 onPress={() => { void fetchSuggestions(); }}
                             >
-                                {aiLoading ? <ActivityIndicator color="#374151" /> : <Text style={styles.icon}>↻</Text>}
+                                {aiLoading
+                                    ? <ActivityIndicator color={colors.text} />
+                                    : <Ionicons name="refresh" size={22} color={colors.text} />}
                             </Pressable>
-                            <Pressable accessibilityRole="button" accessibilityLabel="Close preview" style={styles.iconButton} onPress={close}>
-                                <Text style={styles.icon}>×</Text>
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel="Close preview"
+                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                                onPress={close}
+                            >
+                                <Ionicons name="close" size={24} color={colors.text} />
                             </Pressable>
                         </View>
 
@@ -119,7 +129,7 @@ function LayoutComparison({ canvasSize, suggestions }: {
                                 style={[styles.comparisonButton, selectedOption && styles.currentVersion]}
                             >
                                 <Text style={[styles.controlLabel, selectedOption && styles.currentVersionLabel]}>{optionPickerLabel}</Text>
-                                <Text aria-hidden style={[styles.controlLabel, selectedOption && styles.currentVersionLabel]}>▾</Text>
+                                <Ionicons name="chevron-down" size={16} color={selectedOption ? colors.bg : colors.text} />
                             </Pressable>
                         </View>
 
@@ -182,7 +192,8 @@ function LayoutComparison({ canvasSize, suggestions }: {
                                 onPress={() => setPanel('backup')}
                                 style={({ pressed }) => [
                                     styles.apply,
-                                    (!selectedOption || aiLoading || pressed) && styles.applyDimmed,
+                                    (!selectedOption || aiLoading) && styles.applyDimmed,
+                                    pressed && styles.pressed,
                                 ]}
                             >
                                 <Text style={styles.applyText}>Apply</Text>
@@ -191,13 +202,18 @@ function LayoutComparison({ canvasSize, suggestions }: {
                     </View>
 
                     {(panel === 'options' || (panel === 'changes' && selectedOption)) && (
-                        <View style={styles.notesOverlay}>
+                        <Animated.View entering={FadeIn.duration(150)} style={styles.notesOverlay}>
                             <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={`Dismiss ${sheetTitle.toLowerCase()}`} onPress={close} />
-                            <View style={styles.notesSheet} accessibilityViewIsModal>
+                            <Animated.View entering={SlideInDown.duration(240)} style={styles.notesSheet} accessibilityViewIsModal>
                                 <View style={styles.notesHeader}>
                                     <Text accessibilityRole="header" style={styles.notesTitle}>{sheetTitle}</Text>
-                                    <Pressable accessibilityRole="button" accessibilityLabel={panel === 'options' ? 'Close option picker' : 'Close change notes'} style={styles.iconButton} onPress={close}>
-                                        <Text style={styles.icon}>×</Text>
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel={panel === 'options' ? 'Close option picker' : 'Close change notes'}
+                                        style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                                        onPress={close}
+                                    >
+                                        <Ionicons name="close" size={24} color={colors.text} />
                                     </Pressable>
                                 </View>
                                 {panel === 'options' ? (
@@ -225,7 +241,7 @@ function LayoutComparison({ canvasSize, suggestions }: {
                                                             <Text style={styles.optionDetail} numberOfLines={2}>{detail}</Text>
                                                         )}
                                                     </View>
-                                                    {checked && <Text aria-hidden style={styles.optionLabel}>✓</Text>}
+                                                    {checked && <Ionicons name="checkmark" size={18} color={colors.text} />}
                                                 </Pressable>
                                             );
                                         })}
@@ -237,8 +253,8 @@ function LayoutComparison({ canvasSize, suggestions }: {
                                         ))}
                                     </ScrollView>
                                 )}
-                            </View>
-                        </View>
+                            </Animated.View>
+                        </Animated.View>
                     )}
                     {panel === 'backup' && (
                         <AiBackupSheet
@@ -255,63 +271,63 @@ function LayoutComparison({ canvasSize, suggestions }: {
 }
 
 const styles = StyleSheet.create({
-    surface: { flex: 1, backgroundColor: '#FFFFFF' },
+    surface: { flex: 1, backgroundColor: colors.bg },
     header: {
         minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12,
-        borderBottomWidth: 1, borderColor: '#E5E7EB',
+        borderBottomWidth: 1, borderColor: colors.border,
     },
-    title: { flex: 1, color: '#111827', fontSize: 18, fontWeight: '600' },
-    iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    icon: { color: '#374151', fontSize: 23 },
+    title: { flex: 1, color: colors.text, fontSize: 18, fontWeight: '600' },
+    iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
     comparisonControls: {
         flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8,
-        borderBottomWidth: 1, borderColor: '#E5E7EB',
+        borderBottomWidth: 1, borderColor: colors.border,
     },
     comparisonButton: {
         flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 8, paddingVertical: 6, gap: 6,
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8,
+        borderWidth: 1, borderColor: colors.border, borderRadius: 10,
     },
-    currentVersion: { backgroundColor: '#111827', borderColor: '#111827' },
-    controlLabel: { flexShrink: 1, color: '#374151', fontSize: 14, fontWeight: '500' },
-    currentVersionLabel: { color: '#FFFFFF', fontWeight: '600' },
-    workspace: { flex: 1, backgroundColor: '#F9FAFB', padding: 12 },
+    currentVersion: { backgroundColor: colors.text, borderColor: colors.text },
+    controlLabel: { flexShrink: 1, color: colors.text, fontSize: 14, fontWeight: '500' },
+    currentVersionLabel: { color: colors.bg, fontWeight: '600' },
+    workspace: { flex: 1, backgroundColor: colors.surface, padding: 12 },
     stage: { flex: 1, minHeight: 0 },
     page: { alignItems: 'center', justifyContent: 'center' },
-    frame: { overflow: 'hidden', outlineColor: '#E5E7EB', outlineWidth: 1, outlineStyle: 'solid' },
+    frame: { overflow: 'hidden', outlineColor: colors.border, outlineWidth: 1, outlineStyle: 'solid' },
     canvas: { position: 'absolute', top: 0, left: 0, transformOrigin: 'top left' },
     error: {
-        position: 'absolute', left: 16, right: 16, bottom: 16, padding: 12, borderRadius: 8,
-        color: '#991B1B', backgroundColor: '#FEF2F2', fontSize: 14,
+        position: 'absolute', left: 16, right: 16, bottom: 16, padding: 12, borderRadius: 10,
+        color: colors.danger, backgroundColor: colors.dangerFill, fontSize: 14,
     },
     footer: {
         minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 8,
-        paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderColor: '#E5E7EB',
+        paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.border,
     },
     notesButton: { minHeight: 44, justifyContent: 'center' },
-    notesButtonText: { color: '#374151', fontSize: 14, fontWeight: '500' },
+    notesButtonText: { color: colors.text, fontSize: 14, fontWeight: '500' },
     apply: {
-        marginLeft: 'auto', minHeight: 44, minWidth: 92, paddingHorizontal: 20, borderRadius: 8,
-        alignItems: 'center', justifyContent: 'center', backgroundColor: '#111827',
+        marginLeft: 'auto', minHeight: 44, minWidth: 92, paddingHorizontal: 20, borderRadius: 10,
+        alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text,
     },
-    applyDimmed: { opacity: 0.55 },
-    applyText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-    notesOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.28)' },
+    applyDimmed: { opacity: 0.4 },
+    applyText: { color: colors.bg, fontSize: 14, fontWeight: '600' },
+    pressed: { transform: [{ scale: 0.97 }] },
+    notesOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: colors.scrim },
     notesSheet: {
-        width: '100%', maxWidth: 520, maxHeight: '55%', alignSelf: 'center', backgroundColor: '#FFFFFF',
-        borderTopLeftRadius: 12, borderTopRightRadius: 12, paddingHorizontal: 16, paddingBottom: 20,
+        width: '100%', maxWidth: 520, maxHeight: '55%', alignSelf: 'center', backgroundColor: colors.bg,
+        borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16, paddingBottom: 20,
     },
     notesHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
-    notesTitle: { color: '#111827', fontSize: 16, fontWeight: '600' },
+    notesTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
     notesScroll: { flexGrow: 0, flexShrink: 1 },
     notesList: { gap: 8 },
     optionRow: {
         minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12,
-        paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8,
+        paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10,
     },
-    selectedOptionRow: { backgroundColor: '#F3F4F6' },
+    selectedOptionRow: { backgroundColor: colors.selected },
     optionDetails: { flex: 1, minWidth: 0, gap: 2 },
-    optionLabel: { color: '#111827', fontSize: 15, fontWeight: '600' },
-    optionDetail: { color: '#4B5563', fontSize: 13 },
-    note: { color: '#374151', fontSize: 14, lineHeight: 21 },
+    optionLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    optionDetail: { color: colors.textSecondary, fontSize: 13 },
+    note: { color: colors.text, fontSize: 14, lineHeight: 21 },
 });

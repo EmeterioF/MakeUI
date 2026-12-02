@@ -1,5 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, Pressable, Animated, StyleSheet } from 'react-native';
+import { Text, Pressable, Animated, StyleSheet } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useReducedMotion } from 'react-native-reanimated';
+import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
+import { colors, floating } from '@/constants/theme';
 
 interface Props {
   visible: boolean;
@@ -11,18 +15,21 @@ const AUTO_DISMISS_MS = 6000;
 
 export function AiUndoToast({ visible, onUndo, onDismiss }: Props) {
   const opacity = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!visible) return;
+    // The layout landing is the commit moment, so it gets the one success haptic.
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     opacity.setValue(0);
     const fadeIn = Animated.timing(opacity, {
       toValue: 1,
-      duration: 300,
+      duration: 200,
       useNativeDriver: true,
     });
     const fadeOut = Animated.timing(opacity, {
       toValue: 0,
-      duration: 300,
+      duration: 150,
       useNativeDriver: true,
     });
     fadeIn.start();
@@ -34,8 +41,14 @@ export function AiUndoToast({ visible, onUndo, onDismiss }: Props) {
 
   if (!visible) return null;
 
+  // Rises 12px into place from just above the toolbar; reduced motion keeps the fade only.
+  const translateY = opacity.interpolate({
+    inputRange: [0, 1],
+    outputRange: [reduceMotion ? 0 : 12, 0],
+  });
+
   return (
-    <Animated.View style={[styles.toast, { opacity }]}>
+    <Animated.View style={[styles.toast, { opacity, transform: [{ translateY }] }]}>
       <Text style={styles.text}>Layout applied</Text>
       <Pressable
         onPress={onUndo}
@@ -52,39 +65,37 @@ export function AiUndoToast({ visible, onUndo, onDismiss }: Props) {
 const styles = StyleSheet.create({
   toast: {
     position: 'absolute',
-    top: 76,
-    left: 20,
-    right: 20,
-    backgroundColor: '#111827',
-    borderRadius: 12,
+    bottom: TOOLBAR_BOTTOM + TOOLBAR_HEIGHT + 8,
+    left: 16,
+    right: 16,
+    backgroundColor: colors.text,
+    borderRadius: 14,
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingLeft: 16,
+    paddingRight: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     zIndex: 50,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
+    ...floating,
   },
   text: {
-    color: '#fff',
+    color: colors.bg,
     fontSize: 14,
     fontWeight: '500',
   },
   undoBtn: {
-    paddingVertical: 6,
+    minHeight: 36,
+    justifyContent: 'center',
     paddingHorizontal: 14,
-    borderRadius: 8,
-    backgroundColor: '#007AFF',
+    borderRadius: 10,
+    backgroundColor: colors.bg,
   },
   undoBtnPressed: {
-    opacity: 0.8,
+    transform: [{ scale: 0.97 }],
   },
   undoText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 14,
     fontWeight: '700',
   },
