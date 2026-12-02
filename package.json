@@ -17,6 +17,7 @@
     "test:all": "npm run test:audit && npm run test"
   },
   "dependencies": {
+    "@expo/vector-icons": "^15.1.1",
     "@gorhom/bottom-sheet": "^5.2.8",
     "@react-native/virtualized-lists": "0.81.5",
     "expo": "~54.0.37",
