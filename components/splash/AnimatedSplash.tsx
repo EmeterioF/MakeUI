@@ -3,13 +3,14 @@ import { AccessibilityInfo, AppState, Image, StyleSheet, Text, View } from 'reac
 import { Asset } from 'expo-asset';
 import Animated, {
     Easing,
-    runOnJS,
     useAnimatedStyle,
     useSharedValue,
     withSpring,
     withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import * as SplashScreen from 'expo-splash-screen';
+import { colors } from '@/constants/theme';
 
 const WORD_DELAY_MS = 350;
 const WORD_MS = 500;
@@ -92,13 +93,13 @@ export default function AnimatedSplash({ onDone }: Props) {
 
         function fadeOutAndFinish(duration: number) {
             opacity.value = withTiming(0, { duration }, (finished) => {
-                if (finished) runOnJS(finish)();
+                if (finished) scheduleOnRN(finish);
             });
         }
 
         function startIntro() {
-            // Logo pops in with a spring overshoot while fading in.
-            logoScale.value = withSpring(1, { damping: 12, stiffness: 130 });
+            // Logo settles into place while fading in. No overshoot: nothing threw it.
+            logoScale.value = withSpring(1, { duration: 400, dampingRatio: 1 });
             logoOpacity.value = withTiming(1, { duration: 300 });
             // Wordmark drifts out from behind the logo, staggered behind it.
             wordX.value = -wordWidthRef.current;
@@ -199,7 +200,7 @@ const styles = StyleSheet.create({
         ...StyleSheet.absoluteFillObject,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: colors.bg,
         zIndex: 100,
         elevation: 100,
     },
@@ -227,6 +228,6 @@ const styles = StyleSheet.create({
         fontSize: WORD_FONT_SIZE,
         fontWeight: '800',
         letterSpacing: 0.5,
-        color: '#111111',
+        color: colors.text,
     },
 });
