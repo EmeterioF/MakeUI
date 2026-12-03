@@ -47,6 +47,7 @@ export function useGesture(node: ComponentNode) {
         const previewDropTarget  = useComponentNodeStore(s => s.previewDropTarget);
         const clearDropTarget    = useComponentNodeStore(s => s.clearDropTarget);
         const dropNodeIntoParent = useComponentNodeStore(s => s.dropNodeIntoParent);
+        const reorderNodeAtPoint = useComponentNodeStore(s => s.reorderNodeAtPoint);
         const updateNodeLayout   = useComponentNodeStore(s => s.updateNodeLayout);
 
         // ── Drag offset (drives the visual translate during drag) ────────────────
@@ -58,6 +59,13 @@ export function useGesture(node: ComponentNode) {
         // Best drop-target found during the current drag. Plain ref is safe because
         // .runOnJS(true) guarantees callbacks run on the JS thread.
         const dropTargetRef = useRef<string | null>(null);
+
+        // Screen-to-bounds coordinate difference for the current drag (see onStart).
+        const frameOffset = useRef({ x: 0, y: 0 });
+        const toWindowFrame = (event: { absoluteX: number; absoluteY: number }) => ({
+            x: event.absoluteX - frameOffset.current.x,
+            y: event.absoluteY - frameOffset.current.y,
+        });
 
         // ── Layout measurement ───────────────────────────────────────────────────
         const layoutRef = useRef<any>(null);
@@ -89,12 +97,19 @@ export function useGesture(node: ComponentNode) {
             .activateAfterLongPress(LONG_PRESS_TIME)
             .activeOffsetY(10)
             .activeOffsetX(10)
-            .onStart(() => {
+            .onStart(event => {
                 // Fires the instant the long-press threshold is crossed and the
                 // drag becomes active. A medium impact buzz tells the user the
                 // node is "picked up" and ready to move.
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 lift.value = withTiming(1.03, { duration: 150 });
+
+                // The finger arrives in screen coordinates, but the stored bounds can start below the
+                // status bar. Where the finger grabbed this node tells us the difference.
+                const bounds = useComponentNodeStore.getState().layoutBounds[node.id];
+                frameOffset.current = bounds
+                    ? { x: event.absoluteX - (bounds.x + event.x), y: event.absoluteY - (bounds.y + event.y) }
+                    : { x: 0, y: 0 };
             })
             .onUpdate(event => {
                 // Track visual drag position.
@@ -104,15 +119,19 @@ export function useGesture(node: ComponentNode) {
                 // Ask the store which View currently contains the finger.
                 // The returned id is cached locally so onEnd does not need to
                 // recalculate the drop target from scratch.
-                dropTargetRef.current = previewDropTarget(node.id, event.absoluteX, event.absoluteY);
+                const { x, y } = toWindowFrame(event);
+                dropTargetRef.current = previewDropTarget(node.id, x, y);
             })
             .onEnd(event => {
                 const target = dropTargetRef.current;
 
-                // 1) Commit the drop if we ended over a valid parent.
-                if (target !== null) {
+                // 1) Dropped into another View: reparent. Otherwise (own container, or the bare
+                // canvas) the drop changes the node's order among its siblings.
+                const reparented = target !== null
+                    && dropNodeIntoParent(node.id, target, event.translationX, event.translationY);
+                const { x, y } = toWindowFrame(event);
+                if (reparented || reorderNodeAtPoint(node.id, x, y)) {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    dropNodeIntoParent(node.id, target, event.translationX, event.translationY);
                 }
 
                 // 2) Clear temporary drag/drop state.
