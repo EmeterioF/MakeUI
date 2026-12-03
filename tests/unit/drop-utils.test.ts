@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentNode, Rect } from '@/editor/componentNodeTypes'
-import { findViewTargetAtPoint } from '@/editor/componentNodeDropUtils'
+import { findDropIndex, findViewTargetAtPoint } from '@/editor/componentNodeDropUtils'
 
 const view = (id: string, children: ComponentNode[] = []): ComponentNode => ({
   id,
@@ -71,5 +71,42 @@ describe('findViewTargetAtPoint', () => {
     const tree = [view('a')]
     const bounds = { a: rect(0, 0, 100, 100) }
     expect(findViewTargetAtPoint(tree, bounds, 100, 100, none)).toBe('a')
+  })
+})
+
+describe('findDropIndex', () => {
+  // Three 100px tall items stacked in a column, centres at y = 50, 150, 250.
+  const items = [text('a'), text('b'), text('c')]
+  const column = { a: rect(0, 0, 300, 100), b: rect(0, 100, 300, 100), c: rect(0, 200, 300, 100) }
+  // The same three side by side, centres at x = 50, 150, 250.
+  const row = { a: rect(0, 0, 100, 100), b: rect(100, 0, 100, 100), c: rect(200, 0, 100, 100) }
+
+  it('puts the node first when the finger is above every other item', () => {
+    expect(findDropIndex(items, column, 'c', 10, 10, 'column')).toBe(0)
+  })
+
+  it('puts the node between items when the finger is past one centre', () => {
+    expect(findDropIndex(items, column, 'c', 10, 120, 'column')).toBe(1)
+  })
+
+  it('puts the node last when the finger is below every other item', () => {
+    expect(findDropIndex(items, column, 'a', 10, 290, 'column')).toBe(2)
+  })
+
+  it('keeps the node in place when the finger is over its own slot', () => {
+    expect(findDropIndex(items, column, 'b', 10, 150, 'column')).toBe(1)
+  })
+
+  it('reads the horizontal axis for a row', () => {
+    expect(findDropIndex(items, row, 'a', 290, 10, 'row')).toBe(2)
+    expect(findDropIndex(items, row, 'c', 10, 290, 'row')).toBe(0)
+  })
+
+  it('counts from the other end for reversed directions', () => {
+    expect(findDropIndex(items, column, 'c', 10, 10, 'column-reverse')).toBe(2)
+  })
+
+  it('ignores siblings that have not been measured yet', () => {
+    expect(findDropIndex(items, { a: column.a }, 'c', 10, 290, 'column')).toBe(1)
   })
 })
