@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { PressableScale } from '@/components/common/PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, floating } from '@/constants/theme';
 
@@ -22,32 +23,31 @@ export function EditorToolbar({ items, onMore }: { items: ToolbarItem[]; onMore:
     return (
         <View style={styles.bar} accessibilityRole="toolbar">
             {items.map((item) => (
-                <Pressable
+                <PressableScale
                     key={item.label}
                     accessibilityRole="button"
                     accessibilityLabel={item.label}
                     accessibilityState={{ disabled: !!item.disabled, selected: !!item.active }}
                     disabled={item.disabled}
                     onPress={item.onPress}
-                    style={({ pressed }) => [
+                    style={[
                         styles.item,
                         item.active && styles.itemActive,
-                        pressed && styles.pressed,
                         item.disabled && styles.disabled,
                     ]}
                 >
                     <Ionicons name={item.icon} size={22} color={colors.text} />
                     <Text style={styles.label} numberOfLines={1}>{item.label}</Text>
-                </Pressable>
+                </PressableScale>
             ))}
-            <Pressable
+            <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel="More options"
                 onPress={onMore}
-                style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+                style={styles.more}
             >
                 <Ionicons name="ellipsis-vertical" size={20} color={colors.bg} />
-            </Pressable>
+            </PressableScale>
         </View>
     );
 }
@@ -77,9 +77,6 @@ const styles = StyleSheet.create({
     },
     itemActive: {
         backgroundColor: colors.surface,
-    },
-    pressed: {
-        transform: [{ scale: 0.97 }],
     },
     disabled: {
         opacity: 0.4,

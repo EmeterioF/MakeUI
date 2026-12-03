@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { cleanFileName } from '@/services/componentFileService';
 import type { useEditorFileActions } from '@/components/editor/useEditorFileActions';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 
 type Props = {
@@ -38,24 +39,24 @@ export function EditorMorePanel({ fileActions, onOpenTutorial }: Props) {
             </View>
 
             <View style={styles.actions}>
-                <Pressable
+                <PressableScale
                     accessibilityRole="button"
-                    style={({ pressed }) => [styles.action, pressed && styles.pressed, isSaving && styles.disabled]}
+                    style={[styles.action, isSaving && styles.disabled]}
                     onPress={saveAndGoHome}
                     disabled={isSaving}
                 >
                     <Ionicons name="home-outline" size={20} color={colors.text} />
                     <Text style={styles.actionText}>Save and go home</Text>
-                </Pressable>
-                <Pressable
+                </PressableScale>
+                <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel="Open tutorial"
-                    style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+                    style={styles.action}
                     onPress={onOpenTutorial}
                 >
                     <Ionicons name="help-circle-outline" size={22} color={colors.text} />
                     <Text style={styles.actionText}>Tutorial</Text>
-                </Pressable>
+                </PressableScale>
             </View>
         </View>
     );
@@ -114,9 +115,6 @@ const styles = StyleSheet.create({
         color: colors.text,
         fontSize: 13,
         fontWeight: '600',
-    },
-    pressed: {
-        transform: [{ scale: 0.97 }],
     },
     disabled: {
         opacity: 0.6,
