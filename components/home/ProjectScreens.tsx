@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentFileListItem as SavedScreen } from '@/data/componentFileRepository';
 import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
+import { ActionPopup, type MenuAnchor } from './ActionPopup';
 import { ComponentFileListItem } from './ComponentFileListItem';
 
 type Props = {
@@ -22,9 +22,9 @@ type Props = {
 const galleryWidth = 720;
 
 export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExport, onOpen, onShare, onDelete }: Props) {
-    const [menu, setMenu] = useState<SavedScreen | null>(null);
+    const [menu, setMenu] = useState<(MenuAnchor & { file: SavedScreen }) | null>(null);
+    const openMenu = useCallback((file: SavedScreen, anchor: MenuAnchor) => setMenu({ file, ...anchor }), []);
     const [exporting, setExporting] = useState(false);
-    const afterDismiss = useRef<(() => void) | null>(null);
 
     const exportProject = async () => {
         setExporting(true);
@@ -36,18 +36,6 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
     };
 
     const canExport = !loading && screens.length > 0 && !exporting;
-
-    const chooseScreenAction = (action: (id: number) => void) => {
-        if (!menu) return;
-        const id = menu.id;
-        setMenu(null);
-        if (Platform.OS === 'ios') {
-            // The system share sheet or alert needs the menu's modal to finish dismissing first.
-            afterDismiss.current = () => action(id);
-        } else {
-            action(id);
-        }
-    };
 
     return (
         <View style={styles.surface}>
@@ -109,53 +97,18 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
                 )}
                 renderItem={({ item }) => (
                     <View style={styles.gridItem}>
-                        <ComponentFileListItem file={item} onOpen={onOpen} onMenu={setMenu} />
+                        <ComponentFileListItem file={item} onOpen={onOpen} onMenu={openMenu} />
                     </View>
                 )}
             />
 
-            <Modal
-                transparent
-                visible={menu !== null}
-                animationType="fade"
-                onRequestClose={() => setMenu(null)}
-                onDismiss={() => {
-                    const action = afterDismiss.current;
-                    afterDismiss.current = null;
-                    action?.();
-                }}
-            >
-                <View style={styles.overlay}>
-                    <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Dismiss screen actions" onPress={() => setMenu(null)} />
-                    <Animated.View entering={SlideInDown.duration(260)} style={styles.actionSheet} accessibilityViewIsModal>
-                        <View style={styles.actionHeader}>
-                            <Text accessibilityRole="header" style={styles.actionTitle} numberOfLines={2}>{menu?.file_name.replace(/\.tsx$/i, '')}</Text>
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel="Close screen actions"
-                                onPress={() => setMenu(null)}
-                                style={styles.close}
-                            >
-                                <Ionicons name="close" size={24} color={colors.text} />
-                            </Pressable>
-                        </View>
-                        <Pressable
-                            accessibilityRole="button"
-                            style={styles.menuAction}
-                            onPress={() => chooseScreenAction((id) => { void onShare(id); })}
-                        >
-                            <Text style={styles.menuActionText}>Share code</Text>
-                        </Pressable>
-                        <Pressable
-                            accessibilityRole="button"
-                            style={styles.menuAction}
-                            onPress={() => chooseScreenAction(onDelete)}
-                        >
-                            <Text style={[styles.menuActionText, styles.delete]}>Delete screen</Text>
-                        </Pressable>
-                    </Animated.View>
-                </View>
-            </Modal>
+            <ActionPopup
+                anchor={menu}
+                name={menu?.file.file_name.replace(/\.tsx$/i, '') ?? ''}
+                onClose={() => setMenu(null)}
+                onShare={() => { if (menu) void onShare(menu.file.id); }}
+                onDelete={() => { if (menu) onDelete(menu.file.id); }}
+            />
         </View>
     );
 }
@@ -189,18 +142,4 @@ const styles = StyleSheet.create({
     emptyCopy: { alignItems: 'center', gap: 4 },
     emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
     emptyHint: { color: colors.textSecondary, fontSize: 13 },
-    overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: colors.scrim },
-    actionSheet: {
-        width: '100%', maxWidth: 480, paddingHorizontal: 16, paddingBottom: 24,
-        backgroundColor: colors.surface, borderTopLeftRadius: 18, borderTopRightRadius: 18,
-    },
-    actionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 },
-    actionTitle: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '600' },
-    close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    menuAction: {
-        minHeight: 52, borderTopWidth: 1, borderColor: colors.border,
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    },
-    menuActionText: { color: colors.text, fontSize: 15, fontWeight: '600' },
-    delete: { color: colors.danger },
 });

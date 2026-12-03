@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ComponentFileListItem as SavedScreen } from '@/data/componentFileRepository';
 import { PressableScale } from '@/components/common/PressableScale';
+import type { MenuAnchor } from '@/components/home/ActionPopup';
 import { ScreenPreview } from '@/components/home/ScreenPreview';
 import { formatDate } from '@/components/home/formatDate';
 import { colors } from '@/constants/theme';
@@ -9,7 +10,7 @@ import { colors } from '@/constants/theme';
 type Props = {
     file: SavedScreen;
     onOpen: (id: number) => void;
-    onMenu: (file: SavedScreen) => void;
+    onMenu: (file: SavedScreen, anchor: MenuAnchor) => void;
 };
 
 export const ComponentFileListItem = memo(function ComponentFileListItem({ file, onOpen, onMenu }: Props) {
@@ -32,7 +33,7 @@ export const ComponentFileListItem = memo(function ComponentFileListItem({ file,
             <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={`Actions for ${name}`}
-                onPress={() => onMenu(file)}
+                onPress={(event) => onMenu(file, { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY })}
                 style={styles.menu}
             >
                 <Text style={styles.menuIcon}>···</Text>
