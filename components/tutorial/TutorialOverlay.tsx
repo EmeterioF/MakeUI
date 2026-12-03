@@ -5,7 +5,6 @@ import {
     Pressable,
     StyleSheet,
     Modal,
-    Image,
     Dimensions,
     FlatList,
     type LayoutChangeEvent,
@@ -16,7 +15,8 @@ import Animated, { LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
-import tutorialSteps from './tutorialSteps';
+import { tutorialSteps, type TutorialStep } from './tutorialSteps';
+import { TutorialPage } from './TutorialPage';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -26,7 +26,7 @@ type Props = {
 };
 
 export default function TutorialOverlay({ visible, onDismiss }: Props) {
-    const listRef = useRef<FlatList<number>>(null);
+    const listRef = useRef<FlatList<TutorialStep>>(null);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
     const totalSteps = tutorialSteps.length;
@@ -99,7 +99,7 @@ export default function TutorialOverlay({ visible, onDismiss }: Props) {
             <SafeAreaView style={styles.overlay}>
                 <View style={styles.container}>
                     <View style={styles.header}>
-                        <Text style={styles.title}>Tutorial</Text>
+                        <Text style={styles.headerTitle}>Tutorial</Text>
                         <PressableScale
                             onPress={handleSkip}
                             hitSlop={12}
@@ -135,19 +135,7 @@ export default function TutorialOverlay({ visible, onDismiss }: Props) {
                                     index,
                                 })}
                                 renderItem={({ item }) => (
-                                    <View
-                                        style={[
-                                            styles.imageContainer,
-                                            { width: pageSize.width, height: pageSize.height },
-                                        ]}
-                                    >
-                                        <Image
-                                            source={item}
-                                            style={styles.image}
-                                            resizeMode="contain"
-                                            fadeDuration={0}
-                                        />
-                                    </View>
+                                    <TutorialPage step={item} width={pageSize.width} height={pageSize.height} />
                                 )}
                             />
                         )}
@@ -211,7 +199,7 @@ const styles = StyleSheet.create({
         paddingTop: 16,
         paddingBottom: 8,
     },
-    title: {
+    headerTitle: {
         fontSize: 16,
         fontWeight: '700',
         color: colors.text,
@@ -231,16 +219,6 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-    },
-    imageContainer: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 8,
-    },
-    image: {
-        width: '100%',
-        height: '100%',
     },
     dotsRow: {
         flexDirection: 'row',

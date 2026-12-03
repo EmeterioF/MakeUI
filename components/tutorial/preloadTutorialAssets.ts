@@ -1,5 +1,5 @@
 import { Asset } from 'expo-asset';
-import tutorialSteps from './tutorialSteps';
+import { tutorialImages } from './tutorialSteps';
 
 let preloadPromise: Promise<void> | null = null;
 
@@ -10,7 +10,7 @@ let preloadPromise: Promise<void> | null = null;
  */
 export function preloadTutorialAssets(): Promise<void> {
     if (!preloadPromise) {
-        preloadPromise = Asset.loadAsync(tutorialSteps).then(
+        preloadPromise = Asset.loadAsync(tutorialImages).then(
             () => undefined,
             () => {
                 // Local bundled assets should always resolve; allow a
