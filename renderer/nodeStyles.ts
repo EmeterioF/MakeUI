@@ -7,6 +7,11 @@ const base = StyleSheet.create({
         borderWidth: 2,
         borderColor: colors.text,
         borderStyle: 'dashed',
+        // White ring just inside the black dashes: stays visible on dark components.
+        outlineColor: '#FFFFFF',
+        outlineWidth: 2,
+        outlineOffset: -2,
+        outlineStyle: 'solid',
     },
     dropTarget: {
         borderWidth: 2,
