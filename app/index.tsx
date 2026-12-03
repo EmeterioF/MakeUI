@@ -8,6 +8,7 @@ import { useHomeFileActions } from '@/components/home/useHomeFileActions';
 import { useProjectStore } from '@/editor/projectStore';
 import type { ProjectListItem as ProjectSummary } from '@/data/componentFileRepository';
 import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAssets';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 import { axisInFromLeft, axisInFromRight, axisOutToLeft, axisOutToRight, menuEnter, panelLayout, quickExit } from '@/constants/motion';
 
@@ -19,7 +20,7 @@ function ProjectListItem({ project, onOpen, onDelete }: {
     return (
         // Rows glide into place when a neighbour is deleted; they do not fade in on every visit.
         <Animated.View layout={panelLayout} exiting={quickExit}>
-            <Pressable style={({ pressed }) => [styles.row, pressed && styles.pressed]} onPress={() => onOpen(project.id)}>
+            <PressableScale scaleTo={0.98} style={styles.row} onPress={() => onOpen(project.id)}>
                 <View style={styles.projectIcon}>
                     <View style={styles.phoneOutline} />
                 </View>
@@ -33,18 +34,18 @@ function ProjectListItem({ project, onOpen, onDelete }: {
                     </Text>
                 </View>
 
-                <Pressable
+                <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={`Delete ${project.name}`}
-                    style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+                    style={styles.deleteButton}
                     onPress={(event) => {
                         event.stopPropagation();
                         onDelete(project.id, project.name);
                     }}
                 >
                     <Ionicons name="trash-outline" size={20} color={colors.textSecondary} />
-                </Pressable>
-            </Pressable>
+                </PressableScale>
+            </PressableScale>
         </Animated.View>
     );
 }
@@ -126,14 +127,14 @@ export default function HomeScreen() {
                     <Text style={styles.title}>Projects</Text>
                     <Text style={styles.subtitle}>{projects.length} project{projects.length !== 1 ? 's' : ''}</Text>
                 </View>
-                <Pressable
+                <PressableScale
                     accessibilityRole="button"
-                    style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}
+                    style={styles.createButton}
                     onPress={() => setShowCreateModal(true)}
                 >
                     <Ionicons name="add" size={18} color={colors.bg} />
                     <Text style={styles.createButtonText}>New project</Text>
-                </Pressable>
+                </PressableScale>
             </View>
 
             <ScrollView style={styles.scroll} contentContainerStyle={styles.list}>
@@ -165,19 +166,19 @@ export default function HomeScreen() {
                             autoFocus
                         />
                         <View style={styles.modalActions}>
-                            <Pressable
+                            <PressableScale
                                 accessibilityRole="button"
-                                style={({ pressed }) => [styles.modalButton, styles.modalCancelButton, pressed && styles.pressed]}
+                                style={[styles.modalButton, styles.modalCancelButton]}
                                 onPress={() => {
                                     setShowCreateModal(false);
                                     setNewProjectName('');
                                 }}
                             >
                                 <Text style={styles.modalCancelText}>Cancel</Text>
-                            </Pressable>
-                            <Pressable
+                            </PressableScale>
+                            <PressableScale
                                 accessibilityRole="button"
-                                style={({ pressed }) => [styles.modalButton, styles.modalConfirmButton, pressed && styles.pressed]}
+                                style={[styles.modalButton, styles.modalConfirmButton]}
                                 onPress={async () => {
                                     const name = newProjectName.trim();
                                     if (!name) return;
@@ -187,7 +188,7 @@ export default function HomeScreen() {
                                 }}
                             >
                                 <Text style={styles.modalConfirmText}>Create</Text>
-                            </Pressable>
+                            </PressableScale>
                         </View>
                     </Animated.View>
                 </KeyboardAvoidingView>
@@ -243,9 +244,6 @@ const styles = StyleSheet.create({
         color: colors.bg,
         fontSize: 13,
         fontWeight: '600',
-    },
-    pressed: {
-        transform: [{ scale: 0.97 }],
     },
     scroll: {
         flex: 1,

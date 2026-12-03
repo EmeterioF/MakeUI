@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Modal, Platform, Pressable, StyleSheet, Te
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentFileListItem as SavedScreen } from '@/data/componentFileRepository';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 import { ComponentFileListItem } from './ComponentFileListItem';
 
@@ -53,35 +54,35 @@ export function ProjectScreens({ name, screens, loading, onBack, onCreate, onExp
             <View style={styles.header}>
                 <View style={styles.headerContent}>
                     <View style={styles.nav}>
-                        <Pressable
+                        <PressableScale
                             accessibilityRole="button"
                             accessibilityLabel="Back to projects"
                             onPress={onBack}
-                            style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
+                            style={styles.navButton}
                         >
                             <Ionicons name="chevron-back" size={20} color={colors.text} />
                             <Text style={styles.navText}>Projects</Text>
-                        </Pressable>
-                        <Pressable
+                        </PressableScale>
+                        <PressableScale
                             accessibilityRole="button"
                             accessibilityLabel="Export project"
                             disabled={!canExport}
                             onPress={exportProject}
-                            style={({ pressed }) => [styles.navButton, (!canExport || pressed) && styles.pressed]}
+                            style={[styles.navButton, !canExport && styles.disabled]}
                         >
                             {exporting ? <ActivityIndicator color={colors.text} /> : <Text style={styles.exportLabel}>Export</Text>}
-                        </Pressable>
+                        </PressableScale>
                     </View>
                     <View style={styles.titleRow}>
                         <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>{name}</Text>
-                        <Pressable
+                        <PressableScale
                             accessibilityRole="button"
                             onPress={onCreate}
-                            style={({ pressed }) => [styles.create, pressed && styles.pressed]}
+                            style={styles.create}
                         >
                             <Ionicons name="add" size={18} color={colors.bg} />
                             <Text style={styles.createLabel}>New screen</Text>
-                        </Pressable>
+                        </PressableScale>
                     </View>
                 </View>
             </View>
@@ -177,7 +178,7 @@ const styles = StyleSheet.create({
         borderRadius: 10, paddingHorizontal: 12, backgroundColor: colors.text,
     },
     createLabel: { color: colors.bg, fontSize: 13, fontWeight: '600' },
-    pressed: { transform: [{ scale: 0.97 }] },
+    disabled: { opacity: 0.4 },
     list: { flex: 1 },
     gallery: {
         width: '100%', maxWidth: galleryWidth, alignSelf: 'center',

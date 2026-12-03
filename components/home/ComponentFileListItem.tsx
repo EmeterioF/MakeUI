@@ -1,7 +1,8 @@
 import { memo, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { getComponentFileById, type ComponentFileListItem as SavedScreen, type ComponentFileRecord } from '@/data/componentFileRepository';
 import ComponentRenderer from '@/renderer/componentRenderer';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 
 type Props = {
@@ -36,11 +37,11 @@ export const ComponentFileListItem = memo(function ComponentFileListItem({ file,
 
     return (
         <View style={styles.card}>
-            <Pressable
+            <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${name}`}
                 onPress={() => onOpen(file.id)}
-                style={({ pressed }) => pressed && styles.pressed}
+                scaleTo={0.98}
             >
                 <View
                     style={styles.preview}
@@ -71,22 +72,21 @@ export const ComponentFileListItem = memo(function ComponentFileListItem({ file,
                     <Text style={styles.name} numberOfLines={2}>{name}</Text>
                     <Text style={styles.date} numberOfLines={1}>Updated {formatDate(file.updated_at)}</Text>
                 </View>
-            </Pressable>
-            <Pressable
+            </PressableScale>
+            <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={`Actions for ${name}`}
                 onPress={() => onMenu(file)}
-                style={({ pressed }) => [styles.menu, pressed && styles.pressed]}
+                style={styles.menu}
             >
                 <Text style={styles.menuIcon}>···</Text>
-            </Pressable>
+            </PressableScale>
         </View>
     );
 });
 
 const styles = StyleSheet.create({
     card: { position: 'relative', minWidth: 0 },
-    pressed: { transform: [{ scale: 0.98 }] },
     preview: {
         width: '100%', aspectRatio: 9 / 16, backgroundColor: '#FFFFFF',
         borderRadius: 8, overflow: 'hidden',
