@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 import tutorialSteps from './tutorialSteps';
 
@@ -99,15 +100,15 @@ export default function TutorialOverlay({ visible, onDismiss }: Props) {
                 <View style={styles.container}>
                     <View style={styles.header}>
                         <Text style={styles.title}>Tutorial</Text>
-                        <Pressable
+                        <PressableScale
                             onPress={handleSkip}
                             hitSlop={12}
                             accessibilityRole="button"
                             accessibilityLabel="Skip tutorial"
-                            style={({ pressed }) => [styles.skipBtn, pressed && styles.buttonPressed]}
+                            style={styles.skipBtn}
                         >
                             <Text style={styles.skipText}>Skip</Text>
-                        </Pressable>
+                        </PressableScale>
                     </View>
 
                     <View style={styles.carouselWrapper} onLayout={handlePagerLayout}>
@@ -173,14 +174,14 @@ export default function TutorialOverlay({ visible, onDismiss }: Props) {
                         ))}
                     </View>
 
-                    <Pressable
-                        style={({ pressed }) => [styles.nextBtn, pressed && styles.buttonPressed]}
+                    <PressableScale
+                        style={styles.nextBtn}
                         onPress={handleNext}
                         accessibilityRole="button"
                         accessibilityLabel={isLast ? 'Finish tutorial' : 'Next step'}
                     >
                         <Text style={styles.nextText}>{isLast ? 'Got it' : 'Next'}</Text>
-                    </Pressable>
+                    </PressableScale>
                 </View>
             </SafeAreaView>
         </Modal>
@@ -272,8 +273,5 @@ const styles = StyleSheet.create({
         color: colors.bg,
         fontSize: 16,
         fontWeight: '600',
-    },
-    buttonPressed: {
-        transform: [{ scale: 0.97 }],
     },
 });
