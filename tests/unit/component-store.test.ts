@@ -276,6 +276,56 @@ describe('drag and drop', () => {
   })
 })
 
+describe('reorderNodeAtPoint', () => {
+  const stacked = {
+    a: { x: 0, y: 0, width: 300, height: 100 },
+    b: { x: 0, y: 100, width: 300, height: 100 },
+    c: { x: 0, y: 200, width: 300, height: 100 },
+  }
+
+  it('moves a root node to the position under the finger', () => {
+    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked })
+    expect(store.getState().reorderNodeAtPoint('c', 10, 10)).toBe(true)
+    expect(store.getState().componentTree.map((n) => n.id)).toEqual(['c', 'a', 'b'])
+    expect(store.getState().selectedID).toBe('c')
+  })
+
+  it('does nothing when the node stays in its own slot', () => {
+    const tree = [text('a'), text('b'), text('c')]
+    store.setState({ componentTree: tree, layoutBounds: stacked })
+    expect(store.getState().reorderNodeAtPoint('b', 10, 150)).toBe(false)
+    expect(store.getState().componentTree).toBe(tree)
+  })
+
+  it('reorders the children of a nested view using its own direction', () => {
+    const bounds = {
+      box: { x: 0, y: 0, width: 300, height: 100 },
+      a: { x: 0, y: 0, width: 100, height: 100 },
+      b: { x: 100, y: 0, width: 100, height: 100 },
+      c: { x: 200, y: 0, width: 100, height: 100 },
+    }
+    const box = { ...view('box', [text('a'), text('b'), text('c')]), style: { flexDirection: 'row' as const } }
+    store.setState({ componentTree: [box], layoutBounds: bounds })
+    expect(store.getState().reorderNodeAtPoint('a', 290, 50)).toBe(true)
+    expect(store.getState().componentTree[0].children?.map((n) => n.id)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('ignores a drop outside the nested view that holds the node', () => {
+    const tree = [view('box', [text('a'), text('b')])]
+    store.setState({
+      componentTree: tree,
+      layoutBounds: { box: { x: 0, y: 0, width: 100, height: 100 }, a: { x: 0, y: 0, width: 100, height: 50 }, b: { x: 0, y: 50, width: 100, height: 50 } },
+    })
+    expect(store.getState().reorderNodeAtPoint('a', 500, 500)).toBe(false)
+    expect(store.getState().componentTree).toBe(tree)
+  })
+
+  it('refuses unknown ids', () => {
+    store.setState({ componentTree: [text('a')], layoutBounds: stacked })
+    expect(store.getState().reorderNodeAtPoint('ghost', 10, 10)).toBe(false)
+  })
+})
+
 describe('updateCanvasConfig', () => {
   it('merges style and pins layoutMode to flex', () => {
     store.getState().updateCanvasConfig({ layoutMode: 'flex', style: { backgroundColor: '#000' } })

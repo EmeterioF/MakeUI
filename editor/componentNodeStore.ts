@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { findViewTargetAtPoint } from '@/editor/componentNodeDropUtils';
+import { findDropIndex, findViewTargetAtPoint, pointInRect, type FlowDirection } from '@/editor/componentNodeDropUtils';
 import {
     appendChildToView,
     collectDescendantIds,
@@ -12,7 +12,7 @@ import {
     updateTreeById,
     generateId
 } from '@/editor/componentNodeTreeUtils';
-import { CanvasConfig, CanvasState, ComponentNode, Rect } from '@/editor/componentNodeTypes';
+import { CanvasConfig, CanvasState, ComponentNode, Rect, readScrollFlag } from '@/editor/componentNodeTypes';
 
 export type {
     CanvasConfig,
@@ -286,6 +286,39 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
 
         set({
             componentTree: nextTree,
+            selectedID: id,
+            hoveredParentID: null,
+        });
+        return true;
+    },
+
+    // Drop inside the node's own container: change its order among its siblings.
+    // Nested containers only react while the finger is still inside them, so a drag that ends elsewhere does nothing.
+    reorderNodeAtPoint: (id, pageX, pageY) => {
+        const { componentTree, canvasConfig, layoutBounds } = get();
+        const location = findParentAndIndex(componentTree, id);
+        if (!location) return false;
+        const { parentId, index, siblings } = location;
+
+        let direction: FlowDirection = canvasConfig.style.flexDirection;
+        if (parentId !== null) {
+            const parent = findNode(componentTree, parentId);
+            const bounds = layoutBounds[parentId];
+            if (!parent || !bounds || !pointInRect(pageX, pageY, bounds)) return false;
+            direction = parent.style.flexDirection ?? (readScrollFlag(parent.style.horizontal) ? 'row' : 'column');
+        }
+
+        const toIndex = findDropIndex(siblings, layoutBounds, id, pageX, pageY, direction);
+        if (toIndex === index) return false;
+
+        const reordered = [...siblings];
+        const [moved] = reordered.splice(index, 1);
+        reordered.splice(toIndex, 0, moved);
+
+        set({
+            componentTree: parentId === null
+                ? reordered
+                : updateTreeById(componentTree, parentId, (parent) => ({ ...parent, children: reordered }))[0],
             selectedID: id,
             hoveredParentID: null,
         });

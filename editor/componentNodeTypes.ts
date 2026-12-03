@@ -115,6 +115,8 @@ export interface CanvasState {
     clearDropTarget: () => void;
     // Moves an existing node into a different View parent.
     dropNodeIntoParent: (id: string, parentId: string, dx: number, dy: number) => boolean;
+    // Moves a node to a new position among its siblings, based on where the finger was released.
+    reorderNodeAtPoint: (id: string, pageX: number, pageY: number) => boolean;
     updateCanvasConfig: (updates: { layoutMode?: LayoutMode; style?: Partial<CanvasConfig['style']> }) => void;
     replaceTree: (newTree: ComponentNode[]) => void;
 }
