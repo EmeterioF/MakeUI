@@ -67,6 +67,7 @@ export default function HomeScreen() {
                         <ProjectCard
                             project={project}
                             onOpen={(id) => selectProject(id)}
+                            onShare={(id) => { void handleExportProject(id); }}
                             onDelete={(id, name) => handleDeleteProject(id, name)}
                         />
                     </Animated.View>
