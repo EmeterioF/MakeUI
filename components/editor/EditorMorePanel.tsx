@@ -45,8 +45,8 @@ export function EditorMorePanel({ fileActions, onOpenTutorial }: Props) {
                     onPress={saveAndGoHome}
                     disabled={isSaving}
                 >
-                    <Ionicons name="home-outline" size={20} color={colors.text} />
-                    <Text style={styles.actionText}>Save and go home</Text>
+                    <Ionicons name="arrow-back" size={20} color={colors.text} />
+                    <Text style={styles.actionText}>Back</Text>
                 </PressableScale>
                 <PressableScale
                     accessibilityRole="button"
