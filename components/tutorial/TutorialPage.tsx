@@ -1,11 +1,12 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { Image, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { colors, floating } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 import type { TutorialStep } from './tutorialSteps';
 
-// shortcut: every capture comes from one 1080×2400 emulator, so the aspect is fixed; read the asset size if a new device is shot.
-const IMAGE_ASPECT = 2400 / 1080;
+// shortcut: every capture comes from one 1080×2424 emulator, so the aspect is fixed; read the asset size if a new device is shot.
+const IMAGE_ASPECT = 2424 / 1080;
 const BADGE = 24;
+const PIN = 18; // smaller on the picture so it does not hide the label it points at
 
 type Box = { width: number; height: number };
 
@@ -23,6 +24,7 @@ type Props = {
     height: number;
 };
 
+// Numbers sit on the screenshot; their text is listed underneath, so nothing overlaps the picture.
 export function TutorialPage({ step, width, height }: Props) {
     const [imageBox, setImageBox] = useState<Box>({ width: 0, height: 0 });
     const rect = fitRect(imageBox);
@@ -47,32 +49,27 @@ export function TutorialPage({ step, width, height }: Props) {
                             importantForAccessibility="no-hide-descendants"
                             accessibilityElementsHidden
                         />
-                        {step.callouts.map((c) => {
-                            const px = c.x * rect.width;
-                            const py = c.y * rect.height;
-                            const offset = BADGE / 2 + 8;
-                            return (
-                                <Fragment key={c.n}>
-                                    <View pointerEvents="none" style={[styles.badge, { left: px - BADGE / 2, top: py - BADGE / 2 }]}>
-                                        <Text style={styles.badgeText}>{c.n}</Text>
-                                    </View>
-                                    <View
-                                        pointerEvents="none"
-                                        style={[
-                                            styles.card,
-                                            { top: py - 12 },
-                                            c.side === 'right'
-                                                ? { left: px + offset }
-                                                : { right: rect.width - px + offset },
-                                        ]}
-                                    >
-                                        <Text style={styles.cardText}>{c.text}</Text>
-                                    </View>
-                                </Fragment>
-                            );
-                        })}
+                        {step.callouts.map((c) => (
+                            <View
+                                key={c.n}
+                                pointerEvents="none"
+                                style={[styles.badge, { left: c.x * rect.width - PIN / 2, top: c.y * rect.height - PIN / 2 }]}
+                            >
+                                <Text style={styles.pinText}>{c.n}</Text>
+                            </View>
+                        ))}
                     </View>
                 )}
+            </View>
+            <View style={styles.legend}>
+                {step.callouts.map((c) => (
+                    <View key={c.n} style={styles.legendRow}>
+                        <View style={styles.legendBadge}>
+                            <Text style={styles.badgeText}>{c.n}</Text>
+                        </View>
+                        <Text style={styles.legendText}>{c.text}</Text>
+                    </View>
+                ))}
             </View>
             <Text style={styles.caption}>{step.caption}</Text>
         </View>
@@ -101,11 +98,11 @@ const styles = StyleSheet.create({
     },
     badge: {
         position: 'absolute',
-        width: BADGE,
-        height: BADGE,
-        borderRadius: BADGE / 2,
+        width: PIN,
+        height: PIN,
+        borderRadius: PIN / 2,
         backgroundColor: colors.text,
-        borderWidth: 2,
+        borderWidth: 1.5,
         borderColor: colors.bg,
         alignItems: 'center',
         justifyContent: 'center',
@@ -115,18 +112,33 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '700',
     },
-    card: {
-        position: 'absolute',
-        maxWidth: '62%',
-        backgroundColor: colors.bg,
-        borderRadius: 10,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        ...floating,
+    pinText: {
+        color: colors.bg,
+        fontSize: 10,
+        fontWeight: '700',
     },
-    cardText: {
+    legend: {
+        width: '100%',
+        gap: 8,
+        paddingTop: 12,
+    },
+    legendRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    legendBadge: {
+        width: BADGE,
+        height: BADGE,
+        borderRadius: BADGE / 2,
+        backgroundColor: colors.text,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    legendText: {
+        flex: 1,
         color: colors.text,
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: '500',
     },
     caption: {
