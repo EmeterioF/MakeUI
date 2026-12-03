@@ -26,7 +26,7 @@ function LayoutComparison({ canvasSize, suggestions }: {
     suggestions: AiSuggestion[];
 }) {
     const {
-        aiOriginalTree, aiOriginalCanvasConfig, aiLoading, aiError, selectedIndex,
+        aiOriginalTree, aiOriginalCanvasConfig, aiLoading, aiError, selectedIndex, chosenIndex,
         selectSuggestion, applySuggestions, applyWithBackup, discardSuggestions, fetchSuggestions,
     } = useAiSuggestionStore();
     const canvasConfig = useComponentNodeStore((state) => state.canvasConfig);
@@ -35,11 +35,13 @@ function LayoutComparison({ canvasSize, suggestions }: {
     const [savingCopy, setSavingCopy] = useState(false);
     const pager = useRef<ScrollView>(null);
 
-    const selectedOption = suggestions[selectedIndex - 1];
+    // The chosen option, which stays set while the user looks at the original for comparison.
+    const selectedOption = suggestions[chosenIndex - 1];
+    const viewingOption = selectedOption !== undefined && selectedIndex === chosenIndex;
     const previewStyle = (aiOriginalCanvasConfig ?? canvasConfig).style;
     const trees = [aiOriginalTree ?? [], ...suggestions.map(({ componentTree }) => componentTree)];
     const optionPickerLabel = selectedOption
-        ? `Option ${selectedIndex} of ${suggestions.length}`
+        ? `Option ${chosenIndex} of ${suggestions.length}`
         : 'Choose an option';
     const sheetTitle = panel === 'options' ? 'Choose an option' : 'What changed';
     const scale = canvasSize.width && canvasSize.height
@@ -127,10 +129,10 @@ function LayoutComparison({ canvasSize, suggestions }: {
                                 accessibilityState={{ expanded: panel === 'options', disabled: aiLoading || !suggestions.length }}
                                 disabled={aiLoading || !suggestions.length}
                                 onPress={() => setPanel('options')}
-                                style={[styles.comparisonButton, selectedOption && styles.currentVersion]}
+                                style={[styles.comparisonButton, viewingOption && styles.currentVersion]}
                             >
-                                <Text style={[styles.controlLabel, selectedOption && styles.currentVersionLabel]}>{optionPickerLabel}</Text>
-                                <Ionicons name="chevron-down" size={16} color={selectedOption ? colors.bg : colors.text} />
+                                <Text style={[styles.controlLabel, viewingOption && styles.currentVersionLabel]}>{optionPickerLabel}</Text>
+                                <Ionicons name="chevron-down" size={16} color={viewingOption ? colors.bg : colors.text} />
                             </Pressable>
                         </View>
 
@@ -218,7 +220,7 @@ function LayoutComparison({ canvasSize, suggestions }: {
                                         {suggestions.map((option, index) => {
                                             const label = `Option ${index + 1}`;
                                             const detail = option.label?.trim();
-                                            const checked = selectedIndex === index + 1;
+                                            const checked = chosenIndex === index + 1;
                                             return (
                                                 <Pressable
                                                     key={label}

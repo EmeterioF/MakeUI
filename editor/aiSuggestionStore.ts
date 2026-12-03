@@ -15,7 +15,10 @@ interface AiSuggestionState {
   aiSuggestions: AiSuggestion[] | null;
   aiOriginalTree: ComponentNode[] | null;
   aiOriginalCanvasConfig: CanvasConfig | null;
+  /** The page on screen: 0 is the original, 1+ is an option. */
   selectedIndex: number;
+  /** The option the user picked (1+), or 0 for none. Stays set while the original is shown. */
+  chosenIndex: number;
   aiLoading: boolean;
   aiError: string | null;
   showAiPreview: boolean;
@@ -41,6 +44,7 @@ export const useAiSuggestionStore = create<AiSuggestionState>((set, get) => {
     aiOriginalTree: null,
     aiOriginalCanvasConfig: null,
     selectedIndex: 0,
+    chosenIndex: 0,
     aiLoading: false,
     aiError: null,
     showAiPreview: false,
@@ -70,6 +74,7 @@ export const useAiSuggestionStore = create<AiSuggestionState>((set, get) => {
           aiOriginalTree: componentTree,
           aiOriginalCanvasConfig: canvasConfig,
           selectedIndex: 0,
+          chosenIndex: 0,
           showAiPreview: true,
           aiLoading: false,
         });
@@ -84,19 +89,21 @@ export const useAiSuggestionStore = create<AiSuggestionState>((set, get) => {
     },
 
     selectSuggestion: (index: number) => {
-      set({ selectedIndex: index });
+      // Viewing the original keeps the chosen option, so the user can flip back and forth to compare.
+      set(index > 0 ? { selectedIndex: index, chosenIndex: index } : { selectedIndex: index });
     },
 
     applySuggestions: () => {
-      const { aiSuggestions, selectedIndex } = get();
-      if (!aiSuggestions || selectedIndex < 1 || !aiSuggestions[selectedIndex - 1]) return;
+      const { aiSuggestions, chosenIndex } = get();
+      if (!aiSuggestions || chosenIndex < 1 || !aiSuggestions[chosenIndex - 1]) return;
 
-      useComponentNodeStore.getState().replaceTree(aiSuggestions[selectedIndex - 1].componentTree);
+      useComponentNodeStore.getState().replaceTree(aiSuggestions[chosenIndex - 1].componentTree);
 
       set({
         aiSuggestions: null,
         // Keep aiOriginalTree so the apply can be undone below.
         selectedIndex: 0,
+        chosenIndex: 0,
         showAiPreview: false,
         aiError: null,
         undoAvailable: true,
@@ -104,11 +111,11 @@ export const useAiSuggestionStore = create<AiSuggestionState>((set, get) => {
     },
 
     applyWithBackup: async (backupFileName: string) => {
-      const { aiSuggestions, selectedIndex, aiOriginalTree, aiOriginalCanvasConfig } = get();
-      if (!aiSuggestions || selectedIndex < 1 || !aiSuggestions[selectedIndex - 1] || !aiOriginalTree || !aiOriginalCanvasConfig) return;
+      const { aiSuggestions, chosenIndex, aiOriginalTree, aiOriginalCanvasConfig } = get();
+      if (!aiSuggestions || chosenIndex < 1 || !aiSuggestions[chosenIndex - 1] || !aiOriginalTree || !aiOriginalCanvasConfig) return;
 
       const { currentProjectId, fileSession } = useComponentNodeStore.getState();
-      const selectedSuggestion = aiSuggestions[selectedIndex - 1];
+      const selectedSuggestion = aiSuggestions[chosenIndex - 1];
 
       // Create backup file with original tree and canvas config
       const code = convertTreeToReactNativeCode(aiOriginalTree, aiOriginalCanvasConfig);
@@ -128,6 +135,7 @@ export const useAiSuggestionStore = create<AiSuggestionState>((set, get) => {
         aiSuggestions: null,
         // Keep aiOriginalTree so the apply can be undone below.
         selectedIndex: 0,
+        chosenIndex: 0,
         showAiPreview: false,
         aiError: null,
         undoAvailable: true,
@@ -158,6 +166,7 @@ export const useAiSuggestionStore = create<AiSuggestionState>((set, get) => {
         aiOriginalTree: null,
         aiOriginalCanvasConfig: null,
         selectedIndex: 0,
+        chosenIndex: 0,
         showAiPreview: false,
         aiError: null,
       });

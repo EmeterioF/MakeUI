@@ -58,4 +58,17 @@ describe('layout comparison', () => {
     expect(useComponentNodeStore.getState().componentTree).toBe(response.suggestions[0].componentTree)
     expect(useAiSuggestionStore.getState()).toMatchObject({ showAiPreview: false, undoAvailable: true })
   })
+
+  it('keeps the chosen option when the original is shown for comparison', async () => {
+    vi.mocked(generateLayoutSuggestions).mockResolvedValueOnce(response)
+    await useAiSuggestionStore.getState().fetchSuggestions()
+    useAiSuggestionStore.getState().selectSuggestion(1)
+
+    useAiSuggestionStore.getState().selectSuggestion(0)
+    expect(useAiSuggestionStore.getState()).toMatchObject({ selectedIndex: 0, chosenIndex: 1 })
+
+    vi.mocked(createComponentFile).mockResolvedValueOnce(9)
+    await useAiSuggestionStore.getState().applyWithBackup('Original.tsx')
+    expect(useComponentNodeStore.getState().componentTree).toBe(response.suggestions[0].componentTree)
+  })
 })
