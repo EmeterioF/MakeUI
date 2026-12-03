@@ -16,6 +16,7 @@ import TutorialOverlay from '@/components/tutorial/TutorialOverlay';
 import { useTutorial } from '@/hooks/useTutorial';
 import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAssets';
 import { colors } from '@/constants/theme';
+import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
 
 export default function EditorScreen() {
     const componentTree = useComponentNodeStore((s) => s.componentTree);
@@ -69,6 +70,7 @@ const styles = StyleSheet.create({
     canvas: {
         flex: 1,
         backgroundColor: '#FFFFFF',
-        marginBottom: '20%',
+        // Stop just above the floating toolbar, the same offset the menus and toasts use.
+        marginBottom: TOOLBAR_BOTTOM + TOOLBAR_HEIGHT + 8,
     },
 });
