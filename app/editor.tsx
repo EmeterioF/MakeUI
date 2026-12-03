@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, type LayoutChangeEvent } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PressableScale } from '@/components/common/PressableScale';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -15,9 +18,10 @@ import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
 import TutorialOverlay from '@/components/tutorial/TutorialOverlay';
 import { useTutorial } from '@/hooks/useTutorial';
 import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAssets';
-import { colors } from '@/constants/theme';
+import { colors, floating } from '@/constants/theme';
 
 export default function EditorScreen() {
+    const insets = useSafeAreaInsets();
     const componentTree = useComponentNodeStore((s) => s.componentTree);
     const canvasConfig = useComponentNodeStore((s) => s.canvasConfig);
     const { aiLoading, aiError, showAiPreview, undoAvailable, undoApply, dismissUndo } = useAiSuggestionStore();
@@ -50,6 +54,16 @@ export default function EditorScreen() {
                     ))}
                 </View>
 
+                <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel="Save and close"
+                    disabled={fileActions.isSaving}
+                    onPress={fileActions.saveAndGoHome}
+                    style={[styles.closeButton, { top: insets.top + 12 }, fileActions.isSaving && styles.closeDisabled]}
+                >
+                    <Ionicons name="close" size={24} color={colors.text} />
+                </PressableScale>
+
                 <BottomSheet onOpenTutorial={showTutorial} fileActions={fileActions} />
                 <AiPreviewOverlay canvasSize={canvasSize} />
                 <AiLoadingIndicator visible={aiLoading && !showAiPreview} />
@@ -70,5 +84,20 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#FFFFFF',
         marginBottom: '20%',
+    },
+    closeButton: {
+        position: 'absolute',
+        left: 12,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.bg,
+        zIndex: 20,
+        ...floating,
+    },
+    closeDisabled: {
+        opacity: 0.4,
     },
 });
