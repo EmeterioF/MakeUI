@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { Text, Pressable, Animated, StyleSheet } from 'react-native';
+import { Text, Animated, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useReducedMotion } from 'react-native-reanimated';
 import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors, floating } from '@/constants/theme';
 
 interface Props {
@@ -50,14 +51,14 @@ export function AiUndoToast({ visible, onUndo, onDismiss }: Props) {
   return (
     <Animated.View style={[styles.toast, { opacity, transform: [{ translateY }] }]}>
       <Text style={styles.text}>Layout applied</Text>
-      <Pressable
+      <PressableScale
         onPress={onUndo}
-        style={({ pressed }) => [styles.undoBtn, pressed && styles.undoBtnPressed]}
+        style={styles.undoBtn}
         accessibilityRole="button"
         accessibilityLabel="Undo applied layout"
       >
         <Text style={styles.undoText}>Undo</Text>
-      </Pressable>
+      </PressableScale>
     </Animated.View>
   );
 }
@@ -90,9 +91,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 10,
     backgroundColor: colors.bg,
-  },
-  undoBtnPressed: {
-    transform: [{ scale: 0.97 }],
   },
   undoText: {
     color: colors.text,

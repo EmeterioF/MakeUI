@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { cleanFileName } from '@/services/componentFileService';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 
 interface Props {
@@ -123,36 +124,32 @@ export function AiBackupSheet({
           {error && <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>}
         </View>
 
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.primaryBtn,
-            pressed && styles.pressed,
-            (busy || !backupName.trim()) && styles.disabled,
-          ]}
+          style={[styles.primaryBtn, (busy || !backupName.trim()) && styles.disabled]}
           disabled={busy || !backupName.trim()}
           onPress={handleApplyWithBackup}
         >
           <Text style={styles.primaryText}>{busy ? 'Saving copy…' : 'Save copy & apply'}</Text>
-        </Pressable>
+        </PressableScale>
 
-        <Pressable
-          style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+        <PressableScale
+          style={styles.secondaryBtn}
           accessibilityRole="button"
           disabled={busy}
           onPress={() => { if (!submitting.current) onApplyWithoutBackup(); }}
         >
           <Text style={styles.secondaryText}>Apply without a copy</Text>
-        </Pressable>
+        </PressableScale>
 
-        <Pressable
-          style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]}
+        <PressableScale
+          style={styles.cancelBtn}
           accessibilityRole="button"
           disabled={busy}
           onPress={close}
         >
           <Text style={styles.cancelText}>Cancel</Text>
-        </Pressable>
+        </PressableScale>
       </Animated.View>
     </KeyboardAvoidingView>
   );
@@ -263,9 +260,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: colors.textSecondary,
-  },
-  pressed: {
-    transform: [{ scale: 0.97 }],
   },
   disabled: {
     opacity: 0.4,

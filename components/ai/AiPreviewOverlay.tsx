@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAiSuggestionStore, type AiSuggestion } from '@/editor/aiSuggestionStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 import { AiBackupSheet } from './AiBackupSheet';
 
@@ -87,26 +88,26 @@ function LayoutComparison({ canvasSize, suggestions }: {
                     >
                         <View style={styles.header}>
                             <Text accessibilityRole="header" style={styles.title}>Compare layouts</Text>
-                            <Pressable
+                            <PressableScale
                                 accessibilityRole="button"
                                 accessibilityLabel={aiLoading ? 'Generating new options' : 'Regenerate options'}
                                 accessibilityState={{ disabled: aiLoading, busy: aiLoading }}
                                 disabled={aiLoading}
-                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                                style={styles.iconButton}
                                 onPress={() => { void fetchSuggestions(); }}
                             >
                                 {aiLoading
                                     ? <ActivityIndicator color={colors.text} />
                                     : <Ionicons name="refresh" size={22} color={colors.text} />}
-                            </Pressable>
-                            <Pressable
+                            </PressableScale>
+                            <PressableScale
                                 accessibilityRole="button"
                                 accessibilityLabel="Close preview"
-                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                                style={styles.iconButton}
                                 onPress={close}
                             >
                                 <Ionicons name="close" size={24} color={colors.text} />
-                            </Pressable>
+                            </PressableScale>
                         </View>
 
                         <View style={styles.comparisonControls}>
@@ -185,19 +186,15 @@ function LayoutComparison({ canvasSize, suggestions }: {
                                     <Text style={styles.notesButtonText}>What changed</Text>
                                 </Pressable>
                             ) : null}
-                            <Pressable
+                            <PressableScale
                                 accessibilityRole="button"
                                 accessibilityState={{ disabled: !selectedOption || aiLoading }}
                                 disabled={!selectedOption || aiLoading}
                                 onPress={() => setPanel('backup')}
-                                style={({ pressed }) => [
-                                    styles.apply,
-                                    (!selectedOption || aiLoading) && styles.applyDimmed,
-                                    pressed && styles.pressed,
-                                ]}
+                                style={[styles.apply, (!selectedOption || aiLoading) && styles.applyDimmed]}
                             >
                                 <Text style={styles.applyText}>Apply</Text>
-                            </Pressable>
+                            </PressableScale>
                         </View>
                     </View>
 
@@ -207,14 +204,14 @@ function LayoutComparison({ canvasSize, suggestions }: {
                             <Animated.View entering={SlideInDown.duration(240)} style={styles.notesSheet} accessibilityViewIsModal>
                                 <View style={styles.notesHeader}>
                                     <Text accessibilityRole="header" style={styles.notesTitle}>{sheetTitle}</Text>
-                                    <Pressable
+                                    <PressableScale
                                         accessibilityRole="button"
                                         accessibilityLabel={panel === 'options' ? 'Close option picker' : 'Close change notes'}
-                                        style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                                        style={styles.iconButton}
                                         onPress={close}
                                     >
                                         <Ionicons name="close" size={24} color={colors.text} />
-                                    </Pressable>
+                                    </PressableScale>
                                 </View>
                                 {panel === 'options' ? (
                                     <ScrollView accessibilityRole="radiogroup" style={styles.notesScroll}>
@@ -311,7 +308,6 @@ const styles = StyleSheet.create({
     },
     applyDimmed: { opacity: 0.4 },
     applyText: { color: colors.bg, fontSize: 14, fontWeight: '600' },
-    pressed: { transform: [{ scale: 0.97 }] },
     notesOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: colors.scrim },
     notesSheet: {
         width: '100%', maxWidth: 520, maxHeight: '55%', alignSelf: 'center', backgroundColor: colors.bg,
