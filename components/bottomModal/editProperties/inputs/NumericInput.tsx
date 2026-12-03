@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 
 type NumericInputProps = {
@@ -24,14 +25,14 @@ export function NumericInput({ label, placeholder, showStepper, value, onChangeT
     return (
         <View style={styles.stepContainer}>
             {showStepper && (
-                <Pressable
+                <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={`Decrease ${label}`}
                     onPress={() => step(-1)}
-                    style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
+                    style={styles.stepBtn}
                 >
                     <Ionicons name="remove" size={18} color={colors.text} />
-                </Pressable>
+                </PressableScale>
             )}
             <PropertyTextInput
                 accessibilityLabel={label}
@@ -47,27 +48,27 @@ export function NumericInput({ label, placeholder, showStepper, value, onChangeT
                 keyboardType="numeric"
             />
             {showStepper && (
-                <Pressable
+                <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={`Increase ${label}`}
                     onPress={() => step(1)}
-                    style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
+                    style={styles.stepBtn}
                 >
                     <Ionicons name="add" size={18} color={colors.text} />
-                </Pressable>
+                </PressableScale>
             )}
             {value !== '' && (
-                <Pressable
+                <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={`Reset ${label} to default`}
                     onPress={() => {
                         setDraft(null);
                         onChangeText('');
                     }}
-                    style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
+                    style={styles.resetBtn}
                 >
                     <Ionicons name="refresh-outline" size={18} color={colors.textSecondary} />
-                </Pressable>
+                </PressableScale>
             )}
         </View>
     );

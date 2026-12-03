@@ -9,6 +9,7 @@ import { editPropsStyles as styles } from '@/components/bottomModal/editProperti
 import { colors } from '@/constants/theme';
 import { quickExit } from '@/constants/motion';
 import { AnimatedChevron } from '@/components/common/AnimatedChevron';
+import { PressableScale } from '@/components/common/PressableScale';
 import { usePropertyEditor } from '@/components/bottomModal/editProperties/usePropertyEditor';
 import { PropertyFieldInput } from '@/components/bottomModal/editProperties/PropertyFieldInput';
 import type { ComponentType } from '@/editor/componentNodeTypes';
@@ -124,34 +125,34 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
     return (
         <View style={styles.scroll}>
         <View style={styles.actionContainer}>
-            <Pressable
+            <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel="Back"
                 onPress={onBack}
-                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                style={styles.iconButton}
             >
                 <Ionicons name="chevron-back" size={24} color={colors.text} />
-            </Pressable>
+            </PressableScale>
             <View style={styles.titleGroup}>
                 <Ionicons name={componentIcon(type)} size={20} color={colors.text} />
                 <Text accessibilityRole="header" numberOfLines={1} style={styles.panelTitle}>{COMPONENT_LABELS[type]} properties</Text>
             </View>
-            <Pressable
+            <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel="Duplicate selected component"
                 onPress={onDuplicate}
-                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                style={styles.iconButton}
             >
                 <Ionicons name="copy-outline" size={22} color={colors.text} />
-            </Pressable>
-            <Pressable
+            </PressableScale>
+            <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel="Delete selected component"
                 onPress={onDelete}
-                style={({ pressed }) => [styles.iconButton, styles.iconButtonDanger, pressed && styles.pressed]}
+                style={[styles.iconButton, styles.iconButtonDanger]}
             >
                 <Ionicons name="trash-outline" size={22} color={colors.danger} />
-            </Pressable>
+            </PressableScale>
         </View>
         <ScrollView
             ref={scroll}
@@ -163,24 +164,24 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
         >
                 <View style={styles.propertySearch}>
                     <View accessibilityRole="tablist" style={styles.modeSwitch}>
-                        <Pressable
+                        <PressableScale
                             accessibilityRole="tab"
                             accessibilityState={{ selected: !showAll }}
                             onPress={() => { if (showAll) toggleDetails(); }}
-                            style={({ pressed }) => [styles.modeSegment, !showAll && styles.modeSegmentActive, pressed && styles.pressed]}
+                            style={[styles.modeSegment, !showAll && styles.modeSegmentActive]}
                         >
                             <Ionicons name="flash-outline" size={16} color={!showAll ? colors.bg : colors.textSecondary} />
                             <Text style={[styles.modeText, !showAll && styles.modeTextActive]}>Essentials</Text>
-                        </Pressable>
-                        <Pressable
+                        </PressableScale>
+                        <PressableScale
                             accessibilityRole="tab"
                             accessibilityState={{ selected: showAll }}
                             onPress={() => { if (!showAll) toggleDetails(); }}
-                            style={({ pressed }) => [styles.modeSegment, showAll && styles.modeSegmentActive, pressed && styles.pressed]}
+                            style={[styles.modeSegment, showAll && styles.modeSegmentActive]}
                         >
                             <Ionicons name="options-outline" size={16} color={showAll ? colors.bg : colors.textSecondary} />
                             <Text style={[styles.modeText, showAll && styles.modeTextActive]}>All properties</Text>
-                        </Pressable>
+                        </PressableScale>
                     </View>
                     {showAll && (
                         <View style={styles.searchBox}>
@@ -209,7 +210,7 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
                 {showAll && !isSearching && (
                     <View accessibilityRole="tablist" style={styles.headerTabs}>
                         {sections.map((section) => (
-                            <Pressable
+                            <PressableScale
                                 key={section.header}
                                 accessibilityRole="tab"
                                 aria-selected={activeTab === section.header}
@@ -218,7 +219,7 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
                                     setActiveTab(section.header);
                                     scroll.current?.scrollTo({ y: 0, animated: false });
                                 }}
-                                style={({ pressed }) => [styles.tabButton, activeTab === section.header && styles.tabButtonActive, pressed && styles.pressed]}
+                                style={[styles.tabButton, activeTab === section.header && styles.tabButtonActive]}
                             >
                                 <Ionicons
                                     name={sectionIcon(section.header, type)}
@@ -228,7 +229,7 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
                                 <Text style={[styles.tabText, activeTab === section.header && styles.tabTextActive]}>
                                     {section.header}
                                 </Text>
-                            </Pressable>
+                            </PressableScale>
                         ))}
                     </View>
                 )}

@@ -6,6 +6,7 @@ import { editPropsStyles as styles } from '@/components/bottomModal/editProperti
 import { colors } from '@/constants/theme';
 import { quickExit } from '@/constants/motion';
 import { AnimatedChevron } from '@/components/common/AnimatedChevron';
+import { PressableScale } from '@/components/common/PressableScale';
 
 type SelectInputProps = {
     label: string;
@@ -30,17 +31,17 @@ export function SelectInput({ label, value, options, optionLabels, defaultValue,
 
     return (
         <View>
-            <Pressable
+            <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={label}
                 accessibilityState={{ expanded }}
                 accessibilityValue={{ text: selectedLabel }}
                 onPress={() => setExpanded((prev) => !prev)}
-                style={({ pressed }) => [styles.selectButton, pressed && styles.pressed]}
+                style={styles.selectButton}
             >
                 <Text style={styles.selectButtonText}>{selectedLabel}</Text>
                 <AnimatedChevron expanded={expanded} size={16} />
-            </Pressable>
+            </PressableScale>
 
             {expanded && (
                 <Animated.View entering={FadeIn.duration(150)} exiting={quickExit} style={styles.selectDropdown}>

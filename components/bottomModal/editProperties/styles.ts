@@ -11,10 +11,6 @@ export const editPropsStyles = StyleSheet.create({
     scrollContent: {
         paddingBottom: 24,
     },
-    pressed: {
-        transform: [{ scale: 0.97 }],
-    },
-
     // Panel header: back, title, duplicate, delete
     actionContainer: {
         flexDirection: 'row',

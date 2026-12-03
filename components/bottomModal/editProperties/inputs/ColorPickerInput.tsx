@@ -4,6 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import ColorPicker, { Panel1, Swatches } from 'reanimated-color-picker';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 
 type ColorPickerInputProps = {
@@ -23,14 +24,14 @@ export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
 
     return (
         <>
-            <Pressable
+            <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel="Pick a colour"
                 onPress={openPicker}
-                style={({ pressed }) => [styles.colorButton, { backgroundColor: value || '#FFFFFF' }, pressed && styles.pressed]}
+                style={[styles.colorButton, { backgroundColor: value || '#FFFFFF' }]}
             >
                 <Text style={styles.colorValue}>{value || 'Pick'}</Text>
-            </Pressable>
+            </PressableScale>
 
             <Modal visible={showPicker} transparent animationType="fade" onRequestClose={() => setShowPicker(false)}>
                 <GestureHandlerRootView style={styles.colorPickerOverlay}>
@@ -43,14 +44,14 @@ export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
                     <View style={styles.colorPickerContainer} accessibilityViewIsModal>
                         <View style={styles.colorPickerHeader}>
                             <Text style={styles.colorPickerTitle}>Pick a colour</Text>
-                            <Pressable
+                            <PressableScale
                                 accessibilityRole="button"
                                 accessibilityLabel="Close colour picker"
                                 onPress={() => setShowPicker(false)}
-                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                                style={styles.iconButton}
                             >
                                 <Ionicons name="close" size={22} color={colors.text} />
-                            </Pressable>
+                            </PressableScale>
                         </View>
 
                         {showPicker && (
@@ -64,23 +65,23 @@ export function ColorPickerInput({ value, onChange }: ColorPickerInputProps) {
                         )}
 
                         <View style={styles.colorPickerActions}>
-                            <Pressable
+                            <PressableScale
                                 accessibilityRole="button"
-                                style={({ pressed }) => [styles.buttonSecondary, pressed && styles.pressed]}
+                                style={styles.buttonSecondary}
                                 onPress={() => setShowPicker(false)}
                             >
                                 <Text style={styles.buttonText}>Cancel</Text>
-                            </Pressable>
-                            <Pressable
+                            </PressableScale>
+                            <PressableScale
                                 accessibilityRole="button"
-                                style={({ pressed }) => [styles.buttonPrimary, pressed && styles.pressed]}
+                                style={styles.buttonPrimary}
                                 onPress={() => {
                                     onChange(draftColor.current);
                                     setShowPicker(false);
                                 }}
                             >
                                 <Text style={styles.buttonPrimaryText}>Apply</Text>
-                            </Pressable>
+                            </PressableScale>
                         </View>
                     </View>
                 </GestureHandlerRootView>

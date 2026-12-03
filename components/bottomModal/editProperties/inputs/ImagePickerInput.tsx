@@ -1,7 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
-import { Pressable, Text, View, Image } from 'react-native';
+import { Text, View, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
+import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 
 interface Props {
@@ -26,14 +27,14 @@ export function ImagePickerInput({ value, onChange }: Props) {
             {value ? (
                 <Image source={{ uri: value }} style={styles.imagePreview} resizeMode="cover" />
             ) : null}
-            <Pressable
+            <PressableScale
                 accessibilityRole="button"
                 onPress={pickImage}
-                style={({ pressed }) => [styles.imageButton, pressed && styles.pressed]}
+                style={styles.imageButton}
             >
                 <Ionicons name="images-outline" size={18} color={colors.text} />
                 <Text style={styles.imageButtonText}>{value ? 'Change image' : 'Choose from gallery'}</Text>
-            </Pressable>
+            </PressableScale>
         </View>
     );
 }
