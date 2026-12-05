@@ -1,6 +1,19 @@
 export type ComponentType = 'View' | 'Text' | 'Button' | 'Image' | 'ScrollView' | 'TextInput';
 export type LayoutMode = 'flex';
-export type InputKind = 'text' | 'email' | 'number' | 'password' | 'multiline';
+export const INPUT_TYPE_LABELS = {
+    text: 'Text', email: 'Email', number: 'Number', password: 'Password', multiline: 'Multiline',
+    checkbox: 'Checkbox', radio: 'Radio group', switch: 'Switch',
+} as const;
+export type InputKind = keyof typeof INPUT_TYPE_LABELS;
+export const DEFAULT_RADIO_OPTIONS = 'Option 1\nOption 2';
+
+export function isChoiceInput(kind?: InputKind): kind is 'checkbox' | 'radio' | 'switch' {
+    return kind === 'checkbox' || kind === 'radio' || kind === 'switch';
+}
+
+export function getRadioOptions(optionsText = DEFAULT_RADIO_OPTIONS) {
+    return [...new Set(optionsText.split(/\r?\n/).map((option) => option.trim()).filter(Boolean))];
+}
 
 export function getInputBehavior(kind?: InputKind) {
     return {
@@ -73,6 +86,7 @@ export interface ComponentNode {
     content?: string;
     inputKind?: InputKind;
     placeholder?: string;
+    optionsText?: string;
     required?: boolean;
     disabled?: boolean;
     children?: ComponentNode[];

@@ -26,7 +26,7 @@ type Props = {
 };
 
 const COMPONENT_LABELS: Record<ComponentType, string> = {
-    View: 'View', Text: 'Text', Button: 'Button', Image: 'Image', ScrollView: 'Scroll view', TextInput: 'Text input',
+    View: 'View', Text: 'Text', Button: 'Button', Image: 'Image', ScrollView: 'Scroll view', TextInput: 'Input',
 };
 
 export default function BottomSheetContentEditProperties(props: Props) {
@@ -40,8 +40,9 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onResize
     type: ComponentType;
     editor: ReturnType<typeof usePropertyEditor>;
 }) {
-    const sections = useMemo(() => getPropertiesForComponent(type), [type]);
-    const quickProperties = useMemo(() => getQuickProperties(type), [type]);
+    const inputKind = editor.selectedNode?.inputKind;
+    const sections = useMemo(() => getPropertiesForComponent(type, inputKind), [type, inputKind]);
+    const quickProperties = useMemo(() => getQuickProperties(type, inputKind), [type, inputKind]);
     const [showAll, setShowAll] = useState(false);
     const [showMove, setShowMove] = useState(false);
     const tree = useComponentNodeStore((state) => state.componentTree);

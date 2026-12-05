@@ -118,7 +118,7 @@ describe('component actions', () => {
     const fixed = { ...filled.style, ...sizeModeStyle('width', 'fixed', context, 155) }
     expect(getSizeMode(fixed, 'width', context)).toBe('fixed')
     expect(getSizeMode(fixed, 'height', context)).toBe('fill')
-    expect(fixed).toMatchObject({ width: 155, flex: 0, alignSelf: 'stretch' })
+    expect(fixed).toMatchObject({ width: 155, flex: undefined, flexBasis: 'auto', flexGrow: 0, alignSelf: 'stretch' })
   })
 })
 

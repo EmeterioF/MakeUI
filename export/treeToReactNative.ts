@@ -1,4 +1,4 @@
-import { getInputBehavior, getTextInputStyles, readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
+import { getInputBehavior, getRadioOptions, getTextInputStyles, isChoiceInput, readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
 
 type RenderResult = {
     jsx: string;
@@ -9,6 +9,9 @@ type RenderContext = {
     counters: Record<string, number>;
     usesImagePlaceholder: boolean;
     usesTextInput: boolean;
+    usesSwitch: boolean;
+    usesChoice: boolean;
+    stateLines: string[];
 };
 
 const INDENT = '    ';
@@ -109,9 +112,62 @@ function renderTextInput(node: ComponentNode, styleName: string, pad: string): R
     };
 }
 
+function renderChoiceInput(node: ComponentNode, kind: 'checkbox' | 'radio' | 'switch', name: string, pad: string, context: RenderContext): RenderResult {
+    const { box, field } = getTextInputStyles(node.style);
+    const { color, fontSize, fontWeight, textAlign, ...frame } = field;
+    const title = `${node.content || (kind === 'radio' ? 'Choose an option' : kind === 'switch' ? 'Switch' : 'Checkbox')}${node.required ? ' *' : ''}`;
+    const child = `${pad}${INDENT}`;
+    const row = `${child}${INDENT}`;
+    const content = `${row}${INDENT}`;
+    const text = (label: string) => `<Text style={styles.${name}Label}>{${toStyleValue(label)}}</Text>`;
+    const setter = `set${name[0].toUpperCase()}${name.slice(1)}`;
+    const disabled = node.disabled ? ' disabled' : '';
+    const checkedState = node.disabled ? ', disabled: true' : '';
+    const boxEntries = toStyleEntries(box, 'View');
+
+    context.usesChoice = true;
+    if (kind === 'switch') context.usesSwitch = true;
+    context.stateLines.push(`    const [${name}, ${setter}] = React.useState${kind === 'radio' ? '<string | null>(null)' : '(false)'};`);
+
+    const rows = kind === 'switch' ? [
+        `${row}<View style={styles.choiceRow}>`,
+        `${content}<Switch value={${name}} onValueChange={${setter}} accessibilityLabel={${toStyleValue(title)}}${disabled} />`,
+        `${content}${text(title)}`,
+        `${row}</View>`,
+    ] : (kind === 'radio' ? getRadioOptions(node.optionsText) : [title]).flatMap((label) => {
+        const selected = kind === 'radio' ? `${name} === ${toStyleValue(label)}` : name;
+        const onPress = kind === 'radio' ? `${setter}(${toStyleValue(label)})` : `${setter}((checked) => !checked)`;
+        const markStyle = kind === 'radio' ? 'styles.radioMark' : `${selected} && styles.choiceChecked`;
+        const indicator = kind === 'radio' ? '<View style={styles.radioDot} />' : '<Text style={styles.choiceCheck}>✓</Text>';
+        return [
+            `${row}<Pressable style={styles.choiceRow} accessibilityRole="${kind}" accessibilityLabel={${toStyleValue(label)}}`,
+            `${content}accessibilityState={{ checked: ${selected}${checkedState} }} aria-checked={${selected}}${disabled} onPress={() => ${onPress}}>`,
+            `${content}<View style={[styles.choiceMark, ${markStyle}]}>{${selected} && ${indicator}}</View>`,
+            `${content}${text(label)}`,
+            `${row}</Pressable>`,
+        ];
+    });
+    return {
+        jsx: [
+            `${pad}<View${boxEntries.length ? ` style={styles.${name}}` : ''}>`,
+            `${child}<View style={styles.${name}Frame}${kind === 'radio' ? ` accessibilityRole="radiogroup" accessibilityLabel={${toStyleValue(title)}}` : ''}>`,
+            ...(kind === 'radio' ? [`${row}${text(title)}`] : []),
+            ...rows,
+            `${child}</View>`,
+            `${pad}</View>`,
+        ].join('\n'),
+        styleLines: [
+            ...styleBlock(name, boxEntries),
+            ...styleBlock(`${name}Frame`, [...toStyleEntries(frame, 'View'), ...(node.disabled ? ['        opacity: 0.5,'] : [])]),
+            ...styleBlock(`${name}Label`, toStyleEntries({ color, fontSize, fontWeight, textAlign, flexShrink: 1 }, 'Text')),
+        ],
+    };
+}
+
 const renderNode = (node: ComponentNode, context: RenderContext, depth = 2): RenderResult => {
     const styleName = styleNameFor(node.type, context);
     if (node.type === 'TextInput') {
+        if (isChoiceInput(node.inputKind)) return renderChoiceInput(node, node.inputKind, styleName, indent(depth), context);
         context.usesTextInput = true;
         return renderTextInput(node, styleName, indent(depth));
     }
@@ -223,7 +279,7 @@ export const convertTreeToReactNativeCode = (
     canvasConfig: CanvasConfig,
     screenName: string = 'GeneratedScreen',
 ): string => {
-    const context: RenderContext = { counters: {}, usesImagePlaceholder: false, usesTextInput: false };
+    const context: RenderContext = { counters: {}, usesImagePlaceholder: false, usesTextInput: false, usesSwitch: false, usesChoice: false, stateLines: [] };
     // Root children sit inside <View style={styles.root}>, so they start one level deeper.
     const rendered = componentTree.map((node) => renderNode(node, context, 3));
     const treeJsx = rendered.map((node) => node.jsx).join('\n');
@@ -240,6 +296,14 @@ export const convertTreeToReactNativeCode = (
         ...(canvasConfig.style.gap !== undefined ? [`        gap: ${canvasConfig.style.gap},`] : []),
         ...(canvasConfig.style.padding !== undefined ? [`        padding: ${canvasConfig.style.padding},`] : []),
         '    },',
+        ...(context.usesChoice ? [
+            "    choiceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },",
+            "    choiceMark: { width: 20, height: 20, borderWidth: 1.5, borderColor: '#202020', borderRadius: 4, alignItems: 'center', justifyContent: 'center' },",
+            "    choiceChecked: { backgroundColor: '#202020' },",
+            "    choiceCheck: { color: '#FFFFFF', fontSize: 14, lineHeight: 16 },",
+            '    radioMark: { borderRadius: 10 },',
+            "    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#202020' },",
+        ] : []),
         ...(context.usesImagePlaceholder
             ? [
                   '    imagePlaceholder: {',
@@ -271,9 +335,10 @@ export const convertTreeToReactNativeCode = (
         '// Render this inside <SafeAreaView> from react-native-safe-area-context',
         '// (or add paddingTop) so the content clears the status bar.',
         'import React from \'react\';',
-        `import { Image, Pressable, ScrollView, StyleSheet, Text, ${context.usesTextInput ? 'TextInput, ' : ''}View } from 'react-native';`,
+        `import { Image, Pressable, ScrollView, StyleSheet, ${context.usesSwitch ? 'Switch, ' : ''}Text, ${context.usesTextInput ? 'TextInput, ' : ''}View } from 'react-native';`,
         '',
         `export default function ${toComponentName(screenName)}() {`,
+        ...context.stateLines,
         '    return (',
         '        <View style={styles.root}>',
         treeJsx || '            {/* Empty canvas */}',

@@ -1,14 +1,15 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { Image, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors } from '@/constants/theme';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
-import { getTextInputStyles, readScrollFlag, type ComponentNode } from '@/editor/componentNodeTypes';
+import { getTextInputStyles, isChoiceInput, readScrollFlag, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
 import { GestureAncestorContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
 import { getNodeStyle } from '@/renderer/nodeStyles';
 import { ResizeHandle } from '@/renderer/ResizeHandle';
 import { TextInputNode } from '@/renderer/TextInputNode';
+import { ChoiceInputNode } from '@/renderer/ChoiceInputNode';
 import { useGesture } from '@/renderer/useGesture';
 
 type Props = {
@@ -32,6 +33,7 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
     const { gesture, refs, animatedStyle, layoutRef, reportLayout, dimensions } = useGesture(node);
     const ancestors = useGestureAncestorRefs();
     const childAncestors = useMemo(() => [...ancestors, ...refs], [ancestors, refs]);
+    const [draftSize, setDraftSize] = useState<ComponentStyle | null>(null);
 
     return (
         <GestureDetector gesture={gesture}>
@@ -39,14 +41,14 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
                 ref={layoutRef}
                 collapsable={false}
                 onLayout={reportLayout}
-                style={[getOuterStyle(node), animatedStyle]}
+                style={[getOuterStyle(selected && draftSize ? { ...node, style: { ...node.style, ...draftSize } } : node), animatedStyle]}
             >
                 <GestureAncestorContext.Provider value={childAncestors}>
                     <NodeContent node={node} interactive previewInputs={false} />
                     {(selected || dropTarget) && (
                         <View pointerEvents="none" style={[styles.outline, dropTarget && styles.dropOutline]} />
                     )}
-                    {selected && <ResizeHandle id={node.id} dimensions={dimensions} />}
+                    {selected && <ResizeHandle id={node.id} dimensions={dimensions} onResize={setDraftSize} />}
                 </GestureAncestorContext.Provider>
             </Animated.View>
         </GestureDetector>
@@ -110,6 +112,7 @@ function NodeContent({ node, interactive, previewInputs }: Required<Props>) {
                 </View>
             );
         case 'TextInput':
+            if (isChoiceInput(node.inputKind)) return <ChoiceInputNode key={node.inputKind} node={node} editable={previewInputs} />;
             return <TextInputNode node={node} editable={previewInputs} />;
     }
 }

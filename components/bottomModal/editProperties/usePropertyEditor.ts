@@ -1,13 +1,12 @@
-import { useContext, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { PropertyFieldType } from '@/components/bottomModal/editProperties';
 import { findNode, useComponentNodeStore } from '@/editor/componentNodeStore';
 import { getFlexSizingContext, getSizeMode, sizeModeStyle, type SizeMode } from '@/editor/flexSizing';
-import { CanvasViewport } from '@/renderer/canvasViewport';
+import { DEFAULT_RADIO_OPTIONS } from '@/editor/componentNodeTypes';
 
-const ROOT_KEYS = new Set(['content', 'x', 'y', 'inputKind', 'placeholder', 'required', 'disabled']);
+const ROOT_KEYS = new Set(['content', 'x', 'y', 'inputKind', 'placeholder', 'optionsText', 'required', 'disabled']);
 
 export function usePropertyEditor() {
-    const { zoom } = useContext(CanvasViewport);
     const componentTree = useComponentNodeStore((state) => state.componentTree);
     const selectedID = useComponentNodeStore((state) => state.selectedID);
     const editNode = useComponentNodeStore((state) => state.editNode);
@@ -15,6 +14,7 @@ export function usePropertyEditor() {
 
     const getValue = (key: string): string => {
         if (!selectedNode) return '';
+        if (key === 'optionsText') return selectedNode.optionsText ?? DEFAULT_RADIO_OPTIONS;
         if (key === 'widthMode' || key === 'heightMode') {
             const axis = key === 'widthMode' ? 'width' : 'height';
             return getSizeMode(selectedNode.style, axis, getFlexSizingContext(useComponentNodeStore.getState(), selectedNode.id));
@@ -33,7 +33,7 @@ export function usePropertyEditor() {
             if (key.endsWith('Mode')) {
                 if (value === getSizeMode(selectedNode.style, axis, context)) return;
                 const measured = state.layoutBounds[selectedNode.id]?.[axis];
-                editNode(selectedNode.id, { style: sizeModeStyle(axis, value as SizeMode, context, measured ? measured / zoom : 44) });
+                editNode(selectedNode.id, { style: sizeModeStyle(axis, value as SizeMode, context, measured || 44) });
             } else if (value.trim() === '' || Number.isFinite(Number(value))) {
                 editNode(selectedNode.id, { style: sizeModeStyle(axis, value.trim() === '' ? 'fit' : 'fixed', context, Number(value)) });
             }

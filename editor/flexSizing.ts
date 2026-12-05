@@ -32,8 +32,8 @@ export function getSizeMode(style: ComponentStyle, axis: Dimension, context: Fle
 export function sizeModeStyle(axis: Dimension, mode: SizeMode, context: FlexSizingContext, size?: number): ComponentStyle {
     const dimension = { [axis]: mode === 'fixed' ? Math.max(1, Math.round(size ?? 1)) : undefined };
     if (axis === context.mainAxis) {
-        return { ...dimension, flex: mode === 'fill' ? undefined : 0, flexGrow: mode === 'fill' ? 1 : undefined,
-            flexBasis: mode === 'fill' ? 0 : undefined, flexShrink: mode === 'fill' ? 1 : undefined };
+        return { ...dimension, flex: undefined, flexGrow: mode === 'fill' ? 1 : 0,
+            flexBasis: mode === 'fill' ? 0 : 'auto', flexShrink: mode === 'fill' ? 1 : 0 };
     }
     if (mode === 'fixed') return dimension;
     const { alignSelf, stretch } = context;

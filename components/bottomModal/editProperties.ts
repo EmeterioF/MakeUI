@@ -1,4 +1,4 @@
-import type { ComponentType } from '@/editor/componentNodeTypes';
+import { isChoiceInput, type ComponentType, type InputKind } from '@/editor/componentNodeTypes';
 
 export type PropertyFieldType = 'number' | 'color' | 'select' | 'toggle' | 'text' | 'imagePicker';
 
@@ -146,9 +146,10 @@ const COMPONENT_PROPERTIES: Partial<Record<ComponentType, PropertySection>> = {
         groups: [{
             title: 'Input',
             fields: [
-                { label: 'Input type', key: 'inputKind', type: 'select', options: ['text', 'email', 'number', 'password', 'multiline'], defaultValue: 'text' },
+                { label: 'Input type', key: 'inputKind', type: 'select' },
                 { label: 'Label', key: 'content', type: 'text', hint: 'Field label' },
                 { label: 'Placeholder', key: 'placeholder', type: 'text', hint: 'Example input' },
+                { label: 'Radio options', key: 'optionsText', type: 'text', hint: 'One option per line', description: 'One option per line' },
                 { label: 'Required', key: 'required', type: 'toggle' },
                 { label: 'Disabled', key: 'disabled', type: 'toggle' },
                 ...TEXT_APPEARANCE,
@@ -193,7 +194,7 @@ const COMPONENT_PROPERTIES: Partial<Record<ComponentType, PropertySection>> = {
     },
 };
 
-export function getPropertiesForComponent(type: ComponentType): PropertySection[] {
+export function getPropertiesForComponent(type: ComponentType, inputKind?: InputKind): PropertySection[] {
     const componentSection = COMPONENT_PROPERTIES[type];
     const isContainer = type === 'View' || type === 'ScrollView';
     const layout: PropertySection = {
@@ -210,7 +211,15 @@ export function getPropertiesForComponent(type: ComponentType): PropertySection[
         ],
     };
 
-    return [...(componentSection ? [componentSection] : []), layout, BORDER, BACKGROUND];
+    const sections = [...(componentSection ? [componentSection] : []), layout, BORDER, BACKGROUND];
+    if (type !== 'TextInput') return sections;
+    return sections.map((section) => section.header === 'Input' ? {
+        ...section,
+        groups: section.groups.map((group) => ({ ...group, fields: group.fields.filter(({ key }) => {
+            if (key === 'optionsText') return inputKind === 'radio';
+            return key !== 'placeholder' || !isChoiceInput(inputKind);
+        }) })),
+    } : section);
 }
 
 const QUICK_PROPERTY_KEYS: Record<ComponentType, string[]> = {
@@ -219,11 +228,11 @@ const QUICK_PROPERTY_KEYS: Record<ComponentType, string[]> = {
     Button: ['content', 'fontSize', 'color', 'backgroundColor'],
     Image: ['content', 'width', 'height', 'resizeMode'],
     ScrollView: ['horizontal', 'gap'],
-    TextInput: ['inputKind', 'content', 'placeholder', 'required', 'disabled'],
+    TextInput: ['inputKind', 'content', 'placeholder', 'optionsText', 'required', 'disabled'],
 };
 
-export function getQuickProperties(type: ComponentType) {
-    const fields = getPropertiesForComponent(type).flatMap(({ groups }) => groups.flatMap((group) => group.fields));
+export function getQuickProperties(type: ComponentType, inputKind?: InputKind) {
+    const fields = getPropertiesForComponent(type, inputKind).flatMap(({ groups }) => groups.flatMap((group) => group.fields));
     return QUICK_PROPERTY_KEYS[type].flatMap((key) => fields.filter((field) => field.key === key));
 }
 

@@ -59,7 +59,7 @@ export const addNodeToCanvas = (node: ComponentNode, parentLayoutMode: LayoutMod
         style: {
             ...node.style,
             layoutMode: parentLayoutMode,
-            flex: node.style.flex ?? 1,
+            flex: node.style.flex ?? (node.style.flexGrow === undefined && node.style.flexBasis === undefined ? 1 : undefined),
         },
     };
 };

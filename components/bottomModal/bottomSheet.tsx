@@ -14,6 +14,8 @@ import BottomSheetContentCanvasSettings from '@/components/bottomModal/bottomShe
 import BottomSheetContentEditProperties from '@/components/bottomModal/bottomSheetContentEditProperties';
 import { PressableScale } from '@/components/common/PressableScale';
 import { colors, floating } from '@/constants/theme';
+import { InputTypePicker } from '@/components/editor/InputTypePicker';
+import { isChoiceInput } from '@/editor/componentNodeTypes';
 
 type Panel = 'canvasSettings' | 'more' | null;
 
@@ -26,6 +28,7 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions }: 
 }) {
     const [panel, setPanel] = useState<Panel>(null);
     const [addMenuOpen, setAddMenuOpen] = useState(false);
+    const [choosingInput, setChoosingInput] = useState(false);
     const [propertiesExpanded, setPropertiesExpanded] = useState(false);
     const [resizingID, setResizingID] = useState<string | null>(null);
 
@@ -72,7 +75,7 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions }: 
     const addMenuItems = [
         { label: 'View', icon: componentIcon('View'), onPress: addAndClose(ViewDefault) },
         { label: 'Text', icon: componentIcon('Text'), onPress: addAndClose(TextDefault) },
-        { label: 'Text input', icon: componentIcon('TextInput'), onPress: addAndClose(TextInputDefault) },
+        { label: 'Input', icon: componentIcon('TextInput'), onPress: () => { setAddMenuOpen(false); setChoosingInput(true); } },
         { label: 'Button', icon: componentIcon('Button'), onPress: addAndClose(ButtonDefault) },
         { label: 'Image', icon: componentIcon('Image'), onPress: addAndClose(ImageDefault) },
         { label: 'Scroll view', icon: componentIcon('ScrollView'), onPress: addAndClose(ScrollViewDefault) },
@@ -100,6 +103,16 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions }: 
     return (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
             {addMenuOpen && <AddComponentMenu items={addMenuItems} onClose={() => setAddMenuOpen(false)} />}
+            {choosingInput && <InputTypePicker onClose={() => setChoosingInput(false)} onSelect={(inputKind) => {
+                setChoosingInput(false);
+                addAndClose({
+                    ...TextInputDefault, inputKind,
+                    content: inputKind === 'radio' ? 'Choose an option' : TextInputDefault.content,
+                    style: isChoiceInput(inputKind)
+                        ? { ...TextInputDefault.style, borderWidth: 0, padding: 0, minHeight: 44 }
+                        : TextInputDefault.style,
+                })();
+            }} />}
 
             {selectedID && (
                 <EditorPanel heightPct={propertiesExpanded ? 62 : 46}>

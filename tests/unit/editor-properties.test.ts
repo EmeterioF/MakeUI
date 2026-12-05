@@ -25,6 +25,13 @@ describe('editor property navigation', () => {
     expect(layout.groups.find(({ title }) => title === 'Size limits')?.collapsed).toBe(true)
   })
 
+  it('shows a radio options editor for radio groups and a placeholder for text fields', () => {
+    const keys = (kind: 'text' | 'checkbox' | 'radio') => getQuickProperties('TextInput', kind).map(({ key }) => key)
+    expect(keys('radio')).toEqual(['inputKind', 'content', 'optionsText', 'required', 'disabled'])
+    expect(keys('checkbox')).toEqual(['inputKind', 'content', 'required', 'disabled'])
+    expect(keys('text')).toContain('placeholder')
+  })
+
   it('shows child-arrangement settings only for containers', () => {
     for (const type of ['Text', 'Button', 'Image'] as const) {
       expect(searchProperties(getPropertiesForComponent(type), 'flex direction')).toEqual([])
