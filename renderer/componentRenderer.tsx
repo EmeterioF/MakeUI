@@ -1,9 +1,9 @@
 import React, { memo, useContext, useEffect, useMemo, useState } from 'react';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { Image, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors } from '@/constants/theme';
-import { useColorPreviewStore } from '@/editor/colorPreviewStore';
+import { useColorPreviewStore, type ColorPreview } from '@/editor/colorPreviewStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { getTextInputStyles, isChoiceInput, readScrollFlag, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
 import { GestureAncestorContext, ResizeTargetContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
@@ -12,21 +12,30 @@ import { ResizeHandle } from '@/renderer/ResizeHandle';
 import { TextInputNode } from '@/renderer/TextInputNode';
 import { ChoiceInputNode } from '@/renderer/ChoiceInputNode';
 import { useGesture } from '@/renderer/useGesture';
+import { usePreviewColor } from '@/renderer/usePreviewColor';
 
 type Props = {
     node: ComponentNode;
     interactive?: boolean;
     previewInputs?: boolean;
+    colorPreview?: ColorPreview | null;
 };
 
-function ComponentRendererBase({ node, interactive = true, previewInputs = false }: Props) {
-    return interactive
-        ? <InteractiveNode node={node} />
-        : <View style={getOuterStyle(node)}><NodeContent node={node} interactive={false} previewInputs={previewInputs} /></View>;
+function ComponentRendererBase({ node, interactive = true, previewInputs = false, colorPreview = null }: Props) {
+    if (interactive) return <InteractiveNode node={node} />;
+    const content = <NodeContent node={node} interactive={false} previewInputs={previewInputs} colorPreview={colorPreview} />;
+    return colorPreview && node.type !== 'TextInput'
+        ? <PreviewBox node={node} preview={colorPreview}>{content}</PreviewBox>
+        : <View style={getOuterStyle(node)}>{content}</View>;
 }
 
 const ComponentRenderer = memo(ComponentRendererBase);
 export default ComponentRenderer;
+
+function PreviewBox({ node, preview, children }: { node: ComponentNode; preview: ColorPreview; children: React.ReactNode }) {
+    const colorStyle = usePreviewColor(preview, node.style);
+    return <Animated.View style={[getOuterStyle(node), colorStyle]}>{children}</Animated.View>;
+}
 
 function InteractiveNode({ node }: { node: ComponentNode }) {
     const selected = useComponentNodeStore((state) => state.selectedID === node.id);
@@ -38,7 +47,7 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
     const childAncestors = useMemo(() => [...ancestors, ...refs], [ancestors, refs]);
     const [draftSize, setDraftSize] = useState<ComponentStyle | null>(null);
     const colorPreview = useColorPreviewStore((state) => state.preview?.nodeId === node.id ? state.preview : null);
-    const renderedNode = colorPreview ? { ...node, style: { ...node.style, [colorPreview.field]: colorPreview.color } } : node;
+    const colorStyle = usePreviewColor(colorPreview, node.style);
     useEffect(() => {
         if (!isResizing) setDraftSize(null);
     }, [isResizing]);
@@ -49,10 +58,11 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
                 ref={layoutRef}
                 collapsable={false}
                 onLayout={reportLayout}
-                style={[getOuterStyle(isResizing && draftSize ? { ...renderedNode, style: { ...renderedNode.style, ...draftSize } } : renderedNode), animatedStyle]}
+                style={[getOuterStyle(isResizing && draftSize ? { ...node, style: { ...node.style, ...draftSize } } : node),
+                    node.type !== 'TextInput' && colorStyle, animatedStyle]}
             >
                 <GestureAncestorContext.Provider value={childAncestors}>
-                    <NodeContent node={renderedNode} interactive previewInputs={false} />
+                    <NodeContent node={node} interactive previewInputs={false} colorPreview={colorPreview} />
                     {(selected || dropTarget) && (
                         <View pointerEvents="none" style={[styles.outline, dropTarget && styles.dropOutline]} />
                     )}
@@ -80,7 +90,7 @@ function getOuterStyle(node: ComponentNode) {
     }
 }
 
-function NodeContent({ node, interactive, previewInputs }: Required<Props>) {
+function NodeContent({ node, interactive, previewInputs, colorPreview }: Required<Props>) {
     const s = getNodeStyle(node);
     switch (node.type) {
         case 'View':
@@ -108,9 +118,9 @@ function NodeContent({ node, interactive, previewInputs }: Required<Props>) {
                 </ScrollView>
             );
         case 'Text':
-            return <Text style={s.text}>{node.content}</Text>;
+            return <NodeLabel style={s.text} preview={colorPreview}>{node.content}</NodeLabel>;
         case 'Button':
-            return <Text style={s.buttonLabel}>{node.content}</Text>;
+            return <NodeLabel style={StyleSheet.flatten(s.buttonLabel) as TextStyle} preview={colorPreview}>{node.content}</NodeLabel>;
         case 'Image':
             return node.content ? (
                 <Image source={{ uri: node.content }} style={s.imageFill} resizeMode={s.imageResizeMode} />
@@ -120,9 +130,14 @@ function NodeContent({ node, interactive, previewInputs }: Required<Props>) {
                 </View>
             );
         case 'TextInput':
-            if (isChoiceInput(node.inputKind)) return <ChoiceInputNode key={node.inputKind} node={node} editable={previewInputs} />;
-            return <TextInputNode node={node} editable={previewInputs} />;
+            if (isChoiceInput(node.inputKind)) return <ChoiceInputNode key={node.inputKind} node={node} editable={previewInputs} preview={colorPreview} />;
+            return <TextInputNode node={node} editable={previewInputs} preview={colorPreview} />;
     }
+}
+
+function NodeLabel({ style, preview, children }: { style: TextStyle; preview: ColorPreview | null; children?: string }) {
+    const colorStyle = usePreviewColor(preview, { color: typeof style.color === 'string' ? style.color : undefined }, 'text');
+    return <Animated.Text style={[style, colorStyle]}>{children}</Animated.Text>;
 }
 
 const styles = StyleSheet.create({

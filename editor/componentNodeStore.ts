@@ -166,6 +166,25 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         });
     },
 
+    moveNodeOutOfParent: (id) => {
+        set((state) => {
+            const parentId = findParentId(state.componentTree, id);
+            if (parentId === null) return state;
+            const [withoutNode, moved] = extractNodeById(state.componentTree, id);
+            if (!moved) return state;
+            const parent = findParentAndIndex(withoutNode, parentId);
+            if (!parent) return state;
+
+            const insertAt = parent.index + 1;
+            const siblings = [...parent.siblings.slice(0, insertAt), moved, ...parent.siblings.slice(insertAt)];
+            return {
+                componentTree: parent.parentId === null ? siblings : updateTreeById(withoutNode, parent.parentId,
+                    (container) => ({ ...container, children: siblings }))[0],
+                hoveredParentID: null,
+            };
+        });
+    },
+
     // Delete node by id (including its subtree), then clear selection if deleted node was selected.
     deleteNode: (id) => {
         // Step 1) Guard invalid calls.

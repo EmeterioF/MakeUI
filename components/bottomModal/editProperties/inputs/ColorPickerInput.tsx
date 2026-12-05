@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import ColorPicker, { Panel1, Swatches } from 'reanimated-color-picker';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { editPropsStyles as styles } from '@/components/bottomModal/editProperties/styles';
 import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 import type { ComponentNode } from '@/editor/componentNodeTypes';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
-import { useColorPreviewStore, type ColorField } from '@/editor/colorPreviewStore';
+import { useColorPreviewStore, type ColorField, type ColorPreview } from '@/editor/colorPreviewStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
 
 type ColorPickerInputProps = {
@@ -22,35 +23,37 @@ type ColorPickerInputProps = {
 export function ColorPickerInput({ value, node, field, onChange }: ColorPickerInputProps) {
     const [showPicker, setShowPicker] = useState(false);
     const initialColor = value || '#FFFFFF';
+    const [hexLabel, setHexLabel] = useState(initialColor);
+    const { height } = useWindowDimensions();
     const active = useRef(false);
-    const chosen = useRef<string | null>(null);
-    const draft = useColorPreviewStore((state) => showPicker && state.preview?.nodeId === node.id && state.preview.field === field
-        ? state.preview.color : null);
+    const color = useSharedValue<string | null>(null);
+    const preview = useMemo(() => ({ nodeId: node.id, field, color }), [node.id, field, color]);
+    const swatchStyle = useAnimatedStyle(() => ({ backgroundColor: color.get() ?? initialColor }));
 
     useEffect(() => () => {
-        const preview = useColorPreviewStore.getState().preview;
-        if (active.current && preview?.nodeId === node.id && preview.field === field) {
+        if (useColorPreviewStore.getState().preview === preview) {
             useColorPreviewStore.setState({ preview: null });
         }
         active.current = false;
-    }, [field, node.id]);
+    }, [preview]);
 
     const openPicker = () => {
-        chosen.current = null;
+        color.set(null);
+        setHexLabel(initialColor);
         active.current = true;
+        useColorPreviewStore.setState({ preview });
         setShowPicker(true);
     };
 
     const closePicker = () => {
         active.current = false;
         setShowPicker(false);
-        useColorPreviewStore.setState({ preview: null });
+        if (useColorPreviewStore.getState().preview === preview) useColorPreviewStore.setState({ preview: null });
     };
 
     const previewColor = ({ hex }: { hex: string }) => {
-        if (!active.current || chosen.current === hex) return;
-        chosen.current = hex;
-        useColorPreviewStore.setState({ preview: { nodeId: node.id, field, color: hex } });
+        'worklet';
+        color.set(hex);
     };
 
     return (
@@ -79,13 +82,18 @@ export function ColorPickerInput({ value, node, field, onChange }: ColorPickerIn
                             </View>
 
                             {showPicker && <>
-                                <ComponentColorSample node={draft ? { ...node, style: { ...node.style, [field]: draft } } : node} color={draft ?? initialColor} />
-                                <ScrollView style={{ flexShrink: 1 }}>
-                                    <ColorPicker value={initialColor} onChangeJS={previewColor} onCompleteJS={previewColor}>
-                                        <Panel1 />
+                                <ComponentColorSample node={node} preview={preview} />
+                                <View style={sampleStyles.colorRow}>
+                                    <Animated.View style={[sampleStyles.swatch, swatchStyle]} />
+                                    <Text style={sampleStyles.hex}>{hexLabel.toUpperCase()}</Text>
+                                </View>
+                                <ColorPicker style={{ flexShrink: 1 }} value={initialColor} onChange={previewColor} onComplete={previewColor}
+                                    onCompleteJS={({ hex }) => { if (active.current) setHexLabel(hex); }}>
+                                    <Panel1 style={{ height: Math.min(200, Math.max(72, height * 0.24)) }} />
+                                    <ScrollView style={{ flexShrink: 1 }}>
                                         <Swatches />
-                                    </ColorPicker>
-                                </ScrollView>
+                                    </ScrollView>
+                                </ColorPicker>
                             </>}
 
                             <View style={styles.colorPickerActions}>
@@ -93,7 +101,8 @@ export function ColorPickerInput({ value, node, field, onChange }: ColorPickerIn
                                     <Text style={styles.buttonText}>Cancel</Text>
                                 </PressableScale>
                                 <PressableScale accessibilityRole="button" style={styles.buttonPrimary} onPress={() => {
-                                    if (chosen.current !== null) onChange(chosen.current);
+                                    const picked = color.get();
+                                    if (picked !== null) onChange(picked);
                                     closePicker();
                                 }}>
                                     <Text style={styles.buttonPrimaryText}>Apply</Text>
@@ -107,33 +116,28 @@ export function ColorPickerInput({ value, node, field, onChange }: ColorPickerIn
     );
 }
 
-function ComponentColorSample({ node, color }: { node: ComponentNode; color: string }) {
+const ComponentColorSample = memo(function ComponentColorSample({ node, preview }: { node: ComponentNode; preview: ColorPreview }) {
     const bounds = useComponentNodeStore((state) => state.layoutBounds[node.id]);
     const [availableWidth, setAvailableWidth] = useState(0);
     const width = bounds?.width || 120;
     const height = bounds?.height || 44;
     const scale = Math.min(1, (availableWidth - 16) / width, 80 / height);
+    const sizedNode = { ...node, style: {
+        ...node.style, width, height, flex: undefined, flexGrow: 0, flexShrink: 0, flexBasis: 'auto',
+        alignSelf: 'flex-start' as const, margin: 0, marginLeft: 0, marginRight: 0, marginTop: 0, marginBottom: 0,
+    } };
 
     return (
-        <>
-            <View accessibilityLabel="Component color preview" pointerEvents="none" style={sampleStyles.frame}
-                onLayout={({ nativeEvent }) => setAvailableWidth(nativeEvent.layout.width)}>
-                {scale > 0 && <View style={{ width: width * scale, height: height * scale }}>
-                    <View style={{ position: 'absolute', width, height, transformOrigin: 'top left', transform: [{ scale }] }}>
-                        <ComponentRenderer interactive={false} node={{ ...node, style: {
-                            ...node.style, width, height, flex: undefined, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'flex-start',
-                            margin: 0, marginLeft: 0, marginRight: 0, marginTop: 0, marginBottom: 0,
-                        } }} />
-                    </View>
-                </View>}
-            </View>
-            <View style={sampleStyles.colorRow}>
-                <View style={[sampleStyles.swatch, { backgroundColor: color }]} />
-                <Text style={sampleStyles.hex}>{color.toUpperCase()}</Text>
-            </View>
-        </>
+        <View accessibilityLabel="Component color preview" pointerEvents="none" style={sampleStyles.frame}
+            onLayout={({ nativeEvent }) => setAvailableWidth(nativeEvent.layout.width)}>
+            {scale > 0 && <View style={{ width: width * scale, height: height * scale }}>
+                <View style={{ position: 'absolute', width, height, transformOrigin: 'top left', transform: [{ scale }] }}>
+                    <ComponentRenderer interactive={false} colorPreview={preview} node={sizedNode} />
+                </View>
+            </View>}
+        </View>
     );
-}
+});
 
 const sampleStyles = StyleSheet.create({
     frame: {

@@ -49,6 +49,7 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onResize
     const tree = useComponentNodeStore((state) => state.componentTree);
     const selectNode = useComponentNodeStore((state) => state.selectNode);
     const moveNodeBy = useComponentNodeStore((state) => state.moveNodeBy);
+    const moveNodeOutOfParent = useComponentNodeStore((state) => state.moveNodeOutOfParent);
     const id = editor.selectedNode!.id;
     const location = findParentAndIndex(tree, id);
     const [activeTab, setActiveTab] = useState(sections[0].header);
@@ -168,6 +169,11 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onResize
             <View style={styles.componentActions}>
                 <ComponentAction label="Move earlier" icon="arrow-up-outline" disabled={location.index === 0} onPress={() => moveNodeBy(id, -1)} />
                 <ComponentAction label="Move later" icon="arrow-down-outline" disabled={location.index === location.siblings.length - 1} onPress={() => moveNodeBy(id, 1)} />
+            </View>
+        )}
+        {showMove && location?.parentId != null && (
+            <View style={styles.componentActions}>
+                <ComponentAction label="Move out of parent" icon="exit-outline" onPress={() => moveNodeOutOfParent(id)} />
             </View>
         )}
         <ScrollView

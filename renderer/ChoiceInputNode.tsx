@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import type { ColorPreview } from '@/editor/colorPreviewStore';
 import { getChoiceOptions, getTextInputStyles, type ComponentNode } from '@/editor/componentNodeTypes';
+import { usePreviewColor } from '@/renderer/usePreviewColor';
 
-export function ChoiceInputNode({ node, editable }: { node: ComponentNode; editable: boolean }) {
+export function ChoiceInputNode({ node, editable, preview }: { node: ComponentNode; editable: boolean; preview: ColorPreview | null }) {
     const [value, setValue] = useState<string | null>(null);
     const [checked, setChecked] = useState(false);
     const [checkedOptions, setCheckedOptions] = useState<string[]>([]);
@@ -13,19 +16,21 @@ export function ChoiceInputNode({ node, editable }: { node: ComponentNode; edita
     const { color, fontSize, fontWeight, textAlign, ...box } = getTextInputStyles(node.style).field;
     const textStyle = { color, fontSize, fontWeight, textAlign, flexShrink: 1 };
     const choices = getChoiceOptions(node);
+    const frameColors = usePreviewColor(preview, box);
+    const labelColor = usePreviewColor(preview, { color }, 'text');
 
     return (
-        <View pointerEvents={editable ? 'auto' : 'none'} accessibilityElementsHidden={!editable}
+        <Animated.View pointerEvents={editable ? 'auto' : 'none'} accessibilityElementsHidden={!editable}
             importantForAccessibility={editable ? 'auto' : 'no-hide-descendants'} aria-hidden={!editable}
-            style={[box, node.disabled && styles.disabled]}>
+            style={[box, frameColors, node.disabled && styles.disabled]}>
             {kind === 'switch' ? (
                 <View style={styles.row}>
                     <Switch value={checked} onValueChange={setChecked} disabled={disabled} accessibilityLabel={title} />
-                    <Text style={textStyle}>{title}</Text>
+                    <Animated.Text style={[textStyle, labelColor]}>{title}</Animated.Text>
                 </View>
             ) : (
                 <View accessibilityRole={kind === 'radio' ? 'radiogroup' : undefined} accessibilityLabel={kind === 'radio' ? title : undefined}>
-                    {kind === 'radio' && <Text style={textStyle}>{title}</Text>}
+                    {kind === 'radio' && <Animated.Text style={[textStyle, labelColor]}>{title}</Animated.Text>}
                     {choices.map(({ id, label }, index) => {
                         const choice = `${label.trim() || `Option ${index + 1}`}${kind === 'checkbox' && node.required ? ' *' : ''}`;
                         const selected = kind === 'radio' ? value === id : checkedOptions.includes(id);
@@ -42,13 +47,13 @@ export function ChoiceInputNode({ node, editable }: { node: ComponentNode; edita
                                 <View style={[styles.mark, kind === 'radio' && styles.radioMark, kind !== 'radio' && selected && styles.checked]}>
                                     {selected && (kind === 'radio' ? <View style={styles.radioDot} /> : <Text style={styles.check}>✓</Text>)}
                                 </View>
-                                <Text style={textStyle}>{choice}</Text>
+                                <Animated.Text style={[textStyle, labelColor]}>{choice}</Animated.Text>
                             </Pressable>
                         );
                     })}
                 </View>
             )}
-        </View>
+        </Animated.View>
     );
 }
 

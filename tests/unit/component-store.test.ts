@@ -101,6 +101,25 @@ describe('addNode', () => {
 })
 
 describe('component actions', () => {
+  it('moves a nested subtree after its parent, one level at a time', () => {
+    const moving = view('moving', [text('inside')])
+    const tree = [view('outer', [view('parent', [moving, text('stays')]), text('next')]), text('last')]
+    store.setState({ componentTree: tree, selectedID: 'moving' })
+
+    store.getState().moveNodeOutOfParent('moving')
+    const outer = store.getState().componentTree[0]
+    expect(outer.children?.map(({ id }) => id)).toEqual(['parent', 'moving', 'next'])
+    expect(outer.children?.[0].children?.map(({ id }) => id)).toEqual(['stays'])
+    expect(outer.children?.[1]).toBe(moving)
+
+    store.getState().moveNodeOutOfParent('moving')
+    const state = store.getState()
+    expect(state.componentTree.map(({ id }) => id)).toEqual(['outer', 'moving', 'last'])
+    expect(state.selectedID).toBe('moving')
+    store.getState().moveNodeOutOfParent('moving')
+    expect(store.getState()).toBe(state)
+  })
+
   it('moves the selected node among its siblings without changing its parent or selection', () => {
     store.setState({ componentTree: [view('parent', [text('a'), text('b')]), text('outside')], selectedID: 'b' })
     store.getState().moveNodeBy('b', -1)
