@@ -78,11 +78,11 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
     },
 
     // Start with a clean canvas and no active database id.
-    startNewFile: (projectId?: number) => {
+    startNewFile: (projectId, fileName = DEFAULT_FILE_NAME) => {
         set((state) => ({
             fileSession: state.fileSession + 1,
             currentFileId: null,
-            currentFileName: DEFAULT_FILE_NAME,
+            currentFileName: fileName,
             currentProjectId: projectId ?? null,
             componentTree: [],
             selectedID: null,

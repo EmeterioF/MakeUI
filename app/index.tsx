@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { ProjectScreens } from '@/components/home/ProjectScreens';
 import { ProjectCard } from '@/components/home/ProjectCard';
+import { CreateNameModal } from '@/components/home/CreateNameModal';
 import { useHomeFileActions } from '@/components/home/useHomeFileActions';
 import { PressableScale } from '@/components/common/PressableScale';
 import { useProjectStore } from '@/editor/projectStore';
 import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAssets';
 import { colors } from '@/constants/theme';
-import { axisInFromLeft, axisInFromRight, axisOutToLeft, axisOutToRight, menuEnter, panelLayout, quickExit } from '@/constants/motion';
+import { axisInFromLeft, axisInFromRight, axisOutToLeft, axisOutToRight, panelLayout, quickExit } from '@/constants/motion';
 
 export default function HomeScreen() {
     const { handleCreate, handleOpen, handleShare, handleDelete, handleCreateProject, handleDeleteProject, handleExportProject } = useHomeFileActions();
-    const { projects, selectedProjectId, currentScreens, screensLoading, isLoading: projectsLoading, selectProject } = useProjectStore();
+    const { projects, selectedProjectId, currentScreens, screensLoading, isLoading: projectsLoading, selectProject, renameProject } = useProjectStore();
 
     const [showCreateModal, setShowCreateModal] = useState(false);
-    const [newProjectName, setNewProjectName] = useState('');
 
     useEffect(() => {
         // Warm the tutorial image cache at app launch so the pictures
@@ -86,7 +86,8 @@ export default function HomeScreen() {
                     screens={currentScreens}
                     loading={screensLoading}
                     onBack={() => { void selectProject(null); }}
-                    onCreate={() => handleCreate(selectedProjectId)}
+                    onRename={(name) => renameProject(selectedProjectId, name)}
+                    onCreate={(name) => handleCreate(selectedProjectId, name)}
                     onExport={() => handleExportProject(selectedProjectId)}
                     onOpen={handleOpen}
                     onShare={handleShare}
@@ -122,58 +123,14 @@ export default function HomeScreen() {
                 {renderProjectList()}
             </ScrollView>
 
-            <Modal
-                transparent
-                visible={showCreateModal}
-                onRequestClose={() => setShowCreateModal(false)}
-                animationType="fade"
-            >
-                <KeyboardAvoidingView
-                    style={styles.modalOverlay}
-                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                >
-                    <Pressable
-                        style={styles.modalBackdrop}
-                        onPress={() => setShowCreateModal(false)}
-                    />
-                    <Animated.View entering={menuEnter} style={styles.modal}>
-                        <Text style={styles.modalTitle}>New project</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="Project name"
-                            placeholderTextColor={colors.textSecondary}
-                            value={newProjectName}
-                            onChangeText={setNewProjectName}
-                            autoFocus
-                        />
-                        <View style={styles.modalActions}>
-                            <PressableScale
-                                accessibilityRole="button"
-                                style={[styles.modalButton, styles.modalCancelButton]}
-                                onPress={() => {
-                                    setShowCreateModal(false);
-                                    setNewProjectName('');
-                                }}
-                            >
-                                <Text style={styles.modalCancelText}>Cancel</Text>
-                            </PressableScale>
-                            <PressableScale
-                                accessibilityRole="button"
-                                style={[styles.modalButton, styles.modalConfirmButton]}
-                                onPress={async () => {
-                                    const name = newProjectName.trim();
-                                    if (!name) return;
-                                    await handleCreateProject(name);
-                                    setShowCreateModal(false);
-                                    setNewProjectName('');
-                                }}
-                            >
-                                <Text style={styles.modalConfirmText}>Create</Text>
-                            </PressableScale>
-                        </View>
-                    </Animated.View>
-                </KeyboardAvoidingView>
-            </Modal>
+            {showCreateModal && (
+                <CreateNameModal
+                    title="New project"
+                    fieldLabel="Project name"
+                    onClose={() => setShowCreateModal(false)}
+                    onCreate={handleCreateProject}
+                />
+            )}
         </Animated.View>
     );
 }
@@ -295,65 +252,5 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         textAlign: 'center',
         marginTop: 40,
-    },
-    modalOverlay: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    modalBackdrop: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: colors.scrim,
-    },
-    modal: {
-        width: '85%',
-        maxWidth: 400,
-        backgroundColor: colors.surface,
-        borderRadius: 18,
-        padding: 24,
-        gap: 20,
-    },
-    modalTitle: {
-        color: colors.text,
-        fontSize: 20,
-        fontWeight: '700',
-    },
-    modalInput: {
-        height: 48,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        paddingHorizontal: 14,
-        fontSize: 16,
-        color: colors.text,
-        backgroundColor: colors.bg,
-    },
-    modalActions: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        gap: 10,
-    },
-    modalButton: {
-        minHeight: 44,
-        paddingHorizontal: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 10,
-    },
-    modalCancelButton: {
-        backgroundColor: colors.bg,
-    },
-    modalCancelText: {
-        color: colors.textSecondary,
-        fontSize: 14,
-        fontWeight: '600',
-    },
-    modalConfirmButton: {
-        backgroundColor: colors.text,
-    },
-    modalConfirmText: {
-        color: colors.bg,
-        fontSize: 14,
-        fontWeight: '600',
     },
 });

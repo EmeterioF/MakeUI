@@ -94,7 +94,7 @@ export interface CanvasState {
 
     setCurrentFileName: (fileName: string) => void;
     setCurrentProjectId: (projectId: number | null) => void;
-    startNewFile: (projectId?: number) => void;
+    startNewFile: (projectId?: number, fileName?: string) => void;
     loadFile: (file: {
         id: number;
         projectId?: number | null;

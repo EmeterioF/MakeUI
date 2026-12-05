@@ -5,7 +5,7 @@ import { deleteComponentFile, getComponentFileById, listComponentFiles } from '@
 import type { ComponentFileListItem } from '@/data/componentFileRepository';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { useProjectStore } from '@/editor/projectStore';
-import { shareComponentFileById } from '@/services/componentFileService';
+import { cleanFileName, shareComponentFileById } from '@/services/componentFileService';
 import { exportProjectAsZip } from '@/services/projectExportService';
 
 export function useHomeFileActions() {
@@ -41,11 +41,9 @@ export function useHomeFileActions() {
     );
 
     const handleCreate = useCallback(
-        (projectId?: number) => {
-            if (projectId !== undefined) {
-                useProjectStore.getState().selectProject(projectId);
-            }
-            startNewFile(projectId);
+        (projectId: number, name: string) => {
+            void useProjectStore.getState().selectProject(projectId);
+            startNewFile(projectId, cleanFileName(name));
             router.push('./editor');
         },
         [startNewFile]

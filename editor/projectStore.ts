@@ -76,12 +76,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     },
 
     renameProject: async (id, name) => {
-        try {
-            await updateProjectInDb(id, name);
-            await get().loadProjects();
-        } catch (error) {
-            console.error('Failed to rename project:', error);
-        }
+        await updateProjectInDb(id, name);
+        set({ projects: await listProjects() });
     },
 
     deleteProject: async (id) => {
