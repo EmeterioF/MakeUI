@@ -124,6 +124,7 @@ const ComponentColorSample = memo(function ComponentColorSample({ node, preview 
     const scale = Math.min(1, (availableWidth - 16) / width, 80 / height);
     const sizedNode = { ...node, style: {
         ...node.style, width, height, flex: undefined, flexGrow: 0, flexShrink: 0, flexBasis: 'auto',
+        preferredWidth: undefined, preferredHeight: undefined,
         alignSelf: 'flex-start' as const, margin: 0, marginLeft: 0, marginRight: 0, marginTop: 0, marginBottom: 0,
     } };
 

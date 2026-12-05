@@ -34,8 +34,10 @@ export interface ComponentStyle {
     height?: number | string;
     minWidth?: number;
     minHeight?: number;
-    maxWidth?: number;
-    maxHeight?: number;
+    maxWidth?: number | '100%';
+    maxHeight?: number | '100%';
+    preferredWidth?: boolean;
+    preferredHeight?: boolean;
     flex?: number;
     flexGrow?: number;
     flexShrink?: number;

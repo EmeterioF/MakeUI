@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAiSuggestionStore, type AiSuggestion } from '@/editor/aiSuggestionStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
+import { FlexParentContext } from '@/renderer/gestureContext';
+import { flexMainAxis, innerFlexSpace } from '@/editor/flexSizing';
 import { PressableScale } from '@/components/common/PressableScale';
 import { colors } from '@/constants/theme';
 import { AiBackupSheet } from './AiBackupSheet';
@@ -39,6 +41,7 @@ function LayoutComparison({ canvasSize, suggestions }: {
     const selectedOption = suggestions[chosenIndex - 1];
     const viewingOption = selectedOption !== undefined && selectedIndex === chosenIndex;
     const previewStyle = (aiOriginalCanvasConfig ?? canvasConfig).style;
+    const previewLayout = { mainAxis: flexMainAxis(previewStyle.flexDirection), ...innerFlexSpace(canvasSize, previewStyle) };
     const trees = [aiOriginalTree ?? [], ...suggestions.map(({ componentTree }) => componentTree)];
     const optionPickerLabel = selectedOption
         ? `Option ${chosenIndex} of ${suggestions.length}`
@@ -171,7 +174,9 @@ function LayoutComparison({ canvasSize, suggestions }: {
                                                             transform: [{ scale }],
                                                         },
                                                     ]}>
-                                                        {tree.map((node) => <ComponentRenderer key={node.id} node={node} interactive={false} />)}
+                                                        <FlexParentContext.Provider value={previewLayout}>
+                                                            {tree.map((node) => <ComponentRenderer key={node.id} node={node} interactive={false} />)}
+                                                        </FlexParentContext.Provider>
                                                     </View>
                                                 </View>
                                             </View>

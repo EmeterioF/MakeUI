@@ -1,23 +1,24 @@
-import { useCallback, useMemo, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { colors } from '@/constants/theme';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
-import type { ComponentStyle } from '@/editor/componentNodeTypes';
-import { getFlexSizingContext, sizeModeStyle } from '@/editor/flexSizing';
-import { useGestureAncestorRefs } from '@/renderer/gestureContext';
+import type { ComponentStyle, Rect } from '@/editor/componentNodeTypes';
+import { getFlexSizingContext, resizeHandlePosition, sizeModeStyle } from '@/editor/flexSizing';
+import { useResizeDraft } from '@/editor/resizeDraft';
 
 type Size = { width: number; height: number };
 const RESIZE_THRESHOLD = 4;
+const TOUCH_SIZE = 44;
 
-export function ResizeHandle({ id, dimensions, onResize }: {
-    id: string;
-    dimensions: RefObject<Size>;
-    onResize: (draft: ComponentStyle | null) => void;
-}) {
-    const ancestors = useGestureAncestorRefs();
+export function ResizeHandle({ id, canvas }: { id: string; canvas: Rect }) {
+    const bounds = useComponentNodeStore((state) => state.layoutBounds[id]);
     const start = useRef<Size | null>(null);
     const context = useRef<ReturnType<typeof getFlexSizingContext> | null>(null);
+    const onResize = useCallback((style: ComponentStyle | null) => {
+        useResizeDraft.setState({ draft: style ? { id, style } : null });
+    }, [id]);
+    useEffect(() => () => onResize(null), [onResize]);
 
     const getDraft = useCallback((dx: number, dy: number): ComponentStyle | null => {
         if (!start.current || !context.current) return null;
@@ -25,16 +26,16 @@ export function ResizeHandle({ id, dimensions, onResize }: {
         const heightChanged = Math.abs(dy) >= RESIZE_THRESHOLD;
         if (!widthChanged && !heightChanged) return null;
         return {
-            ...(widthChanged && sizeModeStyle('width', 'fixed', context.current, start.current.width + dx)),
-            ...(heightChanged && sizeModeStyle('height', 'fixed', context.current, start.current.height + dy)),
+            ...(widthChanged && sizeModeStyle('width', 'preferred', context.current, start.current.width + dx)),
+            ...(heightChanged && sizeModeStyle('height', 'preferred', context.current, start.current.height + dy)),
         };
     }, []);
 
     const resize = useMemo(() => Gesture.Pan().runOnJS(true).minDistance(RESIZE_THRESHOLD).maxPointers(1)
-        .blocksExternalGesture(...ancestors)
         .onStart(() => {
-            start.current = dimensions.current;
-            context.current = getFlexSizingContext(useComponentNodeStore.getState(), id);
+            const state = useComponentNodeStore.getState();
+            start.current = state.layoutBounds[id] ?? null;
+            context.current = getFlexSizingContext(state, id);
         })
         .onTouchesDown((event) => {
             if (event.numberOfTouches > 1) {
@@ -50,11 +51,12 @@ export function ResizeHandle({ id, dimensions, onResize }: {
         .onFinalize(() => {
             start.current = null;
             onResize(null);
-        }), [ancestors, dimensions, getDraft, id, onResize]);
+        }), [getDraft, id, onResize]);
 
+    if (!bounds) return null;
     return (
         <GestureDetector gesture={resize}>
-            <View collapsable={false} style={styles.touchArea}>
+            <View collapsable={false} style={[styles.touchArea, resizeHandlePosition(bounds, canvas, TOUCH_SIZE)]}>
                 <View style={styles.handle} />
             </View>
         </GestureDetector>
@@ -63,8 +65,8 @@ export function ResizeHandle({ id, dimensions, onResize }: {
 
 const styles = StyleSheet.create({
     touchArea: {
-        position: 'absolute', right: 0, bottom: 0,
-        width: 44, height: 44, padding: 4,
+        position: 'absolute', zIndex: 10,
+        width: TOUCH_SIZE, height: TOUCH_SIZE, padding: 4,
         justifyContent: 'flex-end', alignItems: 'flex-end',
     },
     handle: {

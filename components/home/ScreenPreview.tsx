@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { getComponentFileById, type ComponentFileRecord } from '@/data/componentFileRepository';
 import ComponentRenderer from '@/renderer/componentRenderer';
+import { FlexParentContext } from '@/renderer/gestureContext';
+import { flexMainAxis, innerFlexSpace } from '@/editor/flexSizing';
 import { colors } from '@/constants/theme';
 
 const PREVIEW_WIDTH = 360;
@@ -41,9 +43,12 @@ export function ScreenPreview({ fileId, version }: Props) {
                     styles.canvas, record.canvas_config.style,
                     { width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, transform: [{ scale }] },
                 ]}>
-                    {record.component_tree.map((node) => (
-                        <ComponentRenderer key={node.id} node={node} interactive={false} />
-                    ))}
+                    <FlexParentContext.Provider value={{ mainAxis: flexMainAxis(record.canvas_config.style.flexDirection),
+                        ...innerFlexSpace({ width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT }, record.canvas_config.style) }}>
+                        {record.component_tree.map((node) => (
+                            <ComponentRenderer key={node.id} node={node} interactive={false} />
+                        ))}
+                    </FlexParentContext.Provider>
                 </View>
             )}
             {record !== undefined && !record?.component_tree.length && (

@@ -44,10 +44,12 @@ export function usePropertyEditor() {
             const context = getFlexSizingContext(state, selectedNode.id);
             if (key.endsWith('Mode')) {
                 if (value === getSizeMode(selectedNode.style, axis, context)) return;
-                const measured = state.layoutBounds[selectedNode.id]?.[axis];
+                const saved = selectedNode.style[axis];
+                const measured = typeof saved === 'number' ? saved : state.layoutBounds[selectedNode.id]?.[axis];
                 editNode(selectedNode.id, { style: sizeModeStyle(axis, value as SizeMode, context, measured || 44) });
             } else if (value.trim() === '' || Number.isFinite(Number(value))) {
-                editNode(selectedNode.id, { style: sizeModeStyle(axis, value.trim() === '' ? 'fit' : 'fixed', context, Number(value)) });
+                const currentMode = getSizeMode(selectedNode.style, axis, context);
+                editNode(selectedNode.id, { style: sizeModeStyle(axis, value.trim() === '' ? 'fit' : currentMode === 'preferred' ? 'preferred' : 'fixed', context, Number(value)) });
             }
             return;
         }

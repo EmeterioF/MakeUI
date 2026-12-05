@@ -1,4 +1,5 @@
 import { getChoiceOptions, getInputBehavior, getTextInputStyles, isChoiceInput, readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
+import { childMainAxis, flexMainAxis, resolvePreferredSize, type Dimension } from '@/editor/flexSizing';
 
 type RenderResult = {
     jsx: string;
@@ -168,7 +169,8 @@ function renderChoiceInput(node: ComponentNode, kind: 'checkbox' | 'radio' | 'sw
     };
 }
 
-const renderNode = (node: ComponentNode, context: RenderContext, depth = 2): RenderResult => {
+const renderNode = (sourceNode: ComponentNode, context: RenderContext, depth: number, parentAxis: Dimension): RenderResult => {
+    const node = { ...sourceNode, style: resolvePreferredSize(sourceNode.style, parentAxis) };
     const styleName = styleNameFor(node.type, context);
     if (node.type === 'TextInput') {
         if (isChoiceInput(node.inputKind)) return renderChoiceInput(node, node.inputKind, styleName, indent(depth), context);
@@ -182,7 +184,7 @@ const renderNode = (node: ComponentNode, context: RenderContext, depth = 2): Ren
     const childPad = indent(depth + 1);
 
     if (node.type === 'View') {
-        const children = (node.children ?? []).map((child) => renderNode(child, context, depth + 1));
+        const children = (node.children ?? []).map((child) => renderNode(child, context, depth + 1, childMainAxis(node)));
         const childrenJsx = children.map((child) => child.jsx).join('\n');
         return {
             jsx: childrenJsx
@@ -219,7 +221,7 @@ const renderNode = (node: ComponentNode, context: RenderContext, depth = 2): Ren
     }
 
     if (node.type === 'ScrollView') {
-        const children = (node.children ?? []).map((child) => renderNode(child, context, depth + 1));
+        const children = (node.children ?? []).map((child) => renderNode(child, context, depth + 1, childMainAxis(node)));
         const childrenJsx = children.map((child) => child.jsx).join('\n');
         const props = scrollViewProps(node.style);
         return {
@@ -285,7 +287,7 @@ export const convertTreeToReactNativeCode = (
 ): string => {
     const context: RenderContext = { counters: {}, usesImagePlaceholder: false, usesTextInput: false, usesSwitch: false, usesChoice: false, stateLines: [] };
     // Root children sit inside <View style={styles.root}>, so they start one level deeper.
-    const rendered = componentTree.map((node) => renderNode(node, context, 3));
+    const rendered = componentTree.map((node) => renderNode(node, context, 3, flexMainAxis(canvasConfig.style.flexDirection)));
     const treeJsx = rendered.map((node) => node.jsx).join('\n');
     const nodeStyleLines = rendered.flatMap((node) => node.styleLines);
 

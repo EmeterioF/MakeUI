@@ -38,7 +38,7 @@ const SIZING_MODE: PropertyGroup = {
     title: 'Sizing mode',
     fields: ['width', 'height'].map((axis) => ({
         label: `${axis === 'width' ? 'Width' : 'Height'} mode`, key: `${axis}Mode`, type: 'select',
-        options: ['fit', 'fill', 'fixed'], searchTerms: 'fit content fill available space fixed size',
+        options: ['fit', 'fill', 'preferred', 'fixed'], searchTerms: 'fit content fill available space responsive preferred fixed size',
     })),
 };
 

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
 import type { useEditorFileActions } from '@/components/editor/useEditorFileActions';
-import { EditorToolbar, TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
+import { EditorToolbar } from '@/components/editor/EditorToolbar';
 import { EditorPanel } from '@/components/editor/EditorPanel';
 import { EditorMorePanel } from '@/components/editor/EditorMorePanel';
 import { AddComponentMenu } from '@/components/editor/AddComponentMenu';
@@ -12,8 +12,7 @@ import { componentIcon } from '@/components/bottomModal/editProperties/propertyI
 import { ButtonDefault, ImageDefault, ScrollViewDefault, TextDefault, TextInputDefault, ViewDefault } from '@/editor/defaultNodes';
 import BottomSheetContentCanvasSettings from '@/components/bottomModal/bottomSheetContentCanvasSettings';
 import BottomSheetContentEditProperties from '@/components/bottomModal/bottomSheetContentEditProperties';
-import { PressableScale } from '@/components/common/PressableScale';
-import { colors, floating } from '@/constants/theme';
+import { ResizeBar } from '@/components/editor/ResizeBar';
 import { InputTypePicker } from '@/components/editor/InputTypePicker';
 import { isChoiceInput } from '@/editor/componentNodeTypes';
 
@@ -91,14 +90,7 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
     ];
 
     if (resizeTarget !== null) {
-        return (
-            <View style={[styles.resizeBar, floating]}>
-                <Text style={styles.resizeHint}>Drag the corner handle to resize</Text>
-                <PressableScale accessibilityRole="button" onPress={() => onResizeTargetChange(null)} style={styles.done}>
-                    <Text style={styles.doneLabel}>Done</Text>
-                </PressableScale>
-            </View>
-        );
+        return <ResizeBar key={resizeTarget} id={resizeTarget} onDone={() => onResizeTargetChange(null)} />;
     }
 
     return (
@@ -147,14 +139,3 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
         </View>
     );
 }
-
-const styles = StyleSheet.create({
-    resizeBar: {
-        position: 'absolute', left: 12, right: 12, bottom: TOOLBAR_BOTTOM, minHeight: TOOLBAR_HEIGHT,
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-        paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg,
-    },
-    resizeHint: { flex: 1, fontSize: 14, color: colors.textSecondary },
-    done: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: colors.text, borderRadius: 10 },
-    doneLabel: { color: colors.bg, fontWeight: '600' },
-});

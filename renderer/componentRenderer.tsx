@@ -1,14 +1,15 @@
 import React, { memo, useContext, useEffect, useMemo, useState } from 'react';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { Image, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type TextStyle, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors } from '@/constants/theme';
 import { useColorPreviewStore, type ColorPreview } from '@/editor/colorPreviewStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
-import { getTextInputStyles, isChoiceInput, readScrollFlag, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
-import { GestureAncestorContext, ResizeTargetContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
+import { getTextInputStyles, isChoiceInput, readScrollFlag, type ComponentNode } from '@/editor/componentNodeTypes';
+import { FlexParentContext, GestureAncestorContext, ResizeTargetContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
+import { childMainAxis, innerFlexSpace, resolvePreferredSize } from '@/editor/flexSizing';
+import { useResizeDraft } from '@/editor/resizeDraft';
 import { getNodeStyle } from '@/renderer/nodeStyles';
-import { ResizeHandle } from '@/renderer/ResizeHandle';
 import { TextInputNode } from '@/renderer/TextInputNode';
 import { ChoiceInputNode } from '@/renderer/ChoiceInputNode';
 import { useGesture } from '@/renderer/useGesture';
@@ -22,11 +23,13 @@ type Props = {
 };
 
 function ComponentRendererBase({ node, interactive = true, previewInputs = false, colorPreview = null }: Props) {
+    const parent = useContext(FlexParentContext);
     if (interactive) return <InteractiveNode node={node} />;
     const content = <NodeContent node={node} interactive={false} previewInputs={previewInputs} colorPreview={colorPreview} />;
+    const resolved = { ...node, style: resolvePreferredSize(node.style, parent.mainAxis, parent) };
     return colorPreview && node.type !== 'TextInput'
-        ? <PreviewBox node={node} preview={colorPreview}>{content}</PreviewBox>
-        : <View style={getOuterStyle(node)}>{content}</View>;
+        ? <PreviewBox node={resolved} preview={colorPreview}>{content}</PreviewBox>
+        : <View style={getOuterStyle(resolved)}>{content}</View>;
 }
 
 const ComponentRenderer = memo(ComponentRendererBase);
@@ -42,23 +45,27 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
     const dropTarget = useComponentNodeStore((state) => state.hoveredParentID === node.id);
     const resizeTarget = useContext(ResizeTargetContext);
     const isResizing = resizeTarget === node.id;
-    const { gesture, refs, animatedStyle, layoutRef, reportLayout, dimensions } = useGesture(node, resizeTarget === null);
+    const parent = useContext(FlexParentContext);
+    const { gesture, refs, animatedStyle, layoutRef, measure } = useGesture(node, resizeTarget === null);
     const ancestors = useGestureAncestorRefs();
     const childAncestors = useMemo(() => [...ancestors, ...refs], [ancestors, refs]);
-    const [draftSize, setDraftSize] = useState<ComponentStyle | null>(null);
+    const draftSize = useResizeDraft((state) => isResizing && state.draft?.id === node.id ? state.draft.style : null);
     const colorPreview = useColorPreviewStore((state) => state.preview?.nodeId === node.id ? state.preview : null);
     const colorStyle = usePreviewColor(colorPreview, node.style);
     useEffect(() => {
-        if (!isResizing) setDraftSize(null);
-    }, [isResizing]);
+        if (!isResizing) return;
+        const frame = requestAnimationFrame(measure);
+        return () => cancelAnimationFrame(frame);
+    }, [isResizing, measure, parent]);
+    const resolved = resolvePreferredSize(draftSize ? { ...node.style, ...draftSize } : node.style, parent.mainAxis, parent);
 
     return (
         <GestureDetector gesture={gesture}>
             <Animated.View
                 ref={layoutRef}
                 collapsable={false}
-                onLayout={reportLayout}
-                style={[getOuterStyle(isResizing && draftSize ? { ...node, style: { ...node.style, ...draftSize } } : node),
+                onLayout={measure}
+                style={[getOuterStyle({ ...node, style: resolved }),
                     node.type !== 'TextInput' && colorStyle, animatedStyle]}
             >
                 <GestureAncestorContext.Provider value={childAncestors}>
@@ -66,7 +73,6 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
                     {(selected || dropTarget) && (
                         <View pointerEvents="none" style={[styles.outline, dropTarget && styles.dropOutline]} />
                     )}
-                    {isResizing && <ResizeHandle id={node.id} dimensions={dimensions} onResize={setDraftSize} />}
                 </GestureAncestorContext.Provider>
             </Animated.View>
         </GestureDetector>
@@ -92,18 +98,26 @@ function getOuterStyle(node: ComponentNode) {
 
 function NodeContent({ node, interactive, previewInputs, colorPreview }: Required<Props>) {
     const s = getNodeStyle(node);
+    const [containerSize, setContainerSize] = useState<{ width: number; height: number }>();
+    const childLayout = useMemo(() => ({ mainAxis: childMainAxis(node), ...(containerSize && innerFlexSpace(containerSize, node.style)) }), [node, containerSize]);
+    const measureContainer = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
+        setContainerSize((previous) => previous?.width === width && previous.height === height ? previous : { width, height });
+    };
     switch (node.type) {
         case 'View':
             return (
-                <View style={s.viewChildren}>
-                    {node.children?.map((child) => (
-                        <ComponentRenderer key={child.id} node={child} interactive={interactive} previewInputs={previewInputs} />
-                    ))}
+                <View style={s.viewChildren} onLayout={measureContainer}>
+                    <FlexParentContext.Provider value={childLayout}>
+                        {node.children?.map((child) => (
+                            <ComponentRenderer key={child.id} node={child} interactive={interactive} previewInputs={previewInputs} />
+                        ))}
+                    </FlexParentContext.Provider>
                 </View>
             );
         case 'ScrollView':
             return (
                 <ScrollView
+                    onLayout={measureContainer}
                     style={styles.scroll}
                     contentContainerStyle={s.scrollViewContent}
                     nestedScrollEnabled={readScrollFlag(node.style.nestedScrollEnabled)}
@@ -112,9 +126,11 @@ function NodeContent({ node, interactive, previewInputs, colorPreview }: Require
                     showsHorizontalScrollIndicator={readScrollFlag(node.style.showsHorizontalScrollIndicator)}
                     bounces={readScrollFlag(node.style.bounces)}
                 >
-                    {node.children?.map((child) => (
-                        <ComponentRenderer key={child.id} node={child} interactive={interactive} previewInputs={previewInputs} />
-                    ))}
+                    <FlexParentContext.Provider value={childLayout}>
+                        {node.children?.map((child) => (
+                            <ComponentRenderer key={child.id} node={child} interactive={interactive} previewInputs={previewInputs} />
+                        ))}
+                    </FlexParentContext.Provider>
                 </ScrollView>
             );
         case 'Text':

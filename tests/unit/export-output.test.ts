@@ -137,6 +137,16 @@ describe('generated screen: parses and is importable', () => {
     expect(() => parseCode(generate())).not.toThrow()
   })
 
+  it('exports preferred sizing as React Native flex styles', () => {
+    const code = generate([{ id: 'row', type: 'View', x: 0, y: 0, style: { flexDirection: 'row' }, children: [
+      { id: 'button', type: 'Button', x: 0, y: 0, style: { width: 280, preferredWidth: true } },
+    ] }])
+    expect(code).not.toContain('preferredWidth')
+    expect(code).toContain('width: 280')
+    expect(code).toContain("maxWidth: '100%'")
+    expect(code).toContain('flexShrink: 1')
+  })
+
   it('imports the primitives it actually uses', () => {
     const code = generate()
     for (const name of ['View', 'Text', 'Pressable', 'Image', 'StyleSheet']) {

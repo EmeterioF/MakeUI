@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { type LayoutChangeEvent, type View } from 'react-native';
+import { type View } from 'react-native';
 import { Gesture, type GestureType } from 'react-native-gesture-handler';
 import { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -15,7 +15,6 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
     const panRef = useRef<GestureType>(undefined);
     const refs = useMemo(() => [tapRef, panRef], []);
     const layoutRef = useRef<View>(null);
-    const dimensions = useRef({ width: 0, height: 0 });
     const frameOffset = useRef({ x: 0, y: 0 });
     const dropTarget = useRef<string | null>(null);
     const cancelled = useRef(false);
@@ -28,11 +27,6 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
             useComponentNodeStore.getState().updateNodeLayout(node.id, { x, y, width, height });
         });
     }, [node.id]);
-
-    const reportLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-        dimensions.current = { width: layout.width, height: layout.height };
-        measure();
-    };
 
     const gesture = useMemo(() => {
         const tap = Gesture.Tap().withRef(tapRef).runOnJS(true).maxDuration(LONG_PRESS_TIME - 25)
@@ -88,5 +82,5 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
         transform: [{ translateX: translateX.get() }, { translateY: translateY.get() }],
     }));
 
-    return { gesture, refs, animatedStyle, layoutRef, reportLayout, dimensions };
+    return { gesture, refs, animatedStyle, layoutRef, measure };
 }

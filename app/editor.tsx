@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
@@ -18,7 +18,10 @@ import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAsse
 import { colors } from '@/constants/theme';
 import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
 import { ScreenPreviewModal } from '@/components/editor/ScreenPreviewModal';
-import { ResizeTargetContext } from '@/renderer/gestureContext';
+import { FlexParentContext, ResizeTargetContext } from '@/renderer/gestureContext';
+import { ResizeHandle } from '@/renderer/ResizeHandle';
+import { flexMainAxis, innerFlexSpace } from '@/editor/flexSizing';
+import type { Rect } from '@/editor/componentNodeTypes';
 
 export default function EditorScreen() {
     const componentTree = useComponentNodeStore((s) => s.componentTree);
@@ -29,11 +32,16 @@ export default function EditorScreen() {
     const { visible: tutorialVisible, showTutorial, dismissTutorial } = useTutorial();
 
     const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+    const [canvasBounds, setCanvasBounds] = useState<Rect>();
+    const canvasRef = useRef<View>(null);
+    const rootLayout = useMemo(() => ({ mainAxis: flexMainAxis(canvasConfig.style.flexDirection),
+        ...(canvasSize.width > 0 && innerFlexSpace(canvasSize, canvasConfig.style)) }), [canvasConfig, canvasSize]);
     const [previewOpen, setPreviewOpen] = useState(false);
     const [resizeTarget, setResizeTarget] = useState<string | null>(null);
     const activeResizeTarget = resizeTarget === selectedID ? resizeTarget : null;
     const measureCanvas = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
         setCanvasSize((current) => current.width === width && current.height === height ? current : { width, height });
+        canvasRef.current?.measureInWindow((x, y, width, height) => setCanvasBounds({ x, y, width, height }));
     };
     const dismissAiError = useCallback(() => useAiSuggestionStore.setState({ aiError: null }), []);
 
@@ -50,11 +58,14 @@ export default function EditorScreen() {
         <GestureHandlerRootView style={styles.container}>
             <BottomSheetModalProvider>
                 <ResizeTargetContext.Provider value={activeResizeTarget}>
-                    <View onLayout={measureCanvas} style={styles.canvas}>
+                    <View ref={canvasRef} collapsable={false} onLayout={measureCanvas} style={styles.canvas}>
                         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => selectNode(null)} />
                         <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, canvasConfig.style]}>
-                            {componentTree.map((node) => <ComponentRenderer key={node.id} node={node} />)}
+                            <FlexParentContext.Provider value={rootLayout}>
+                                {componentTree.map((node) => <ComponentRenderer key={node.id} node={node} />)}
+                            </FlexParentContext.Provider>
                         </View>
+                        {activeResizeTarget && canvasBounds && <ResizeHandle key={activeResizeTarget} id={activeResizeTarget} canvas={canvasBounds} />}
                     </View>
                 </ResizeTargetContext.Provider>
                 <BottomSheet onOpenTutorial={showTutorial} onPreview={() => setPreviewOpen(true)} fileActions={fileActions}

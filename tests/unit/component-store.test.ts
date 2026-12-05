@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ComponentNode } from '@/editor/componentNodeTypes'
 import { useComponentNodeStore } from '@/editor/componentNodeStore'
-import { getFlexSizingContext, getSizeMode, sizeModeStyle } from '@/editor/flexSizing'
+import { getFlexSizingContext, getSizeMode, resizeHandlePosition, resolvePreferredSize, sizeModeStyle } from '@/editor/flexSizing'
 
 const store = useComponentNodeStore
 
@@ -138,6 +138,21 @@ describe('component actions', () => {
     expect(getSizeMode(fixed, 'width', context)).toBe('fixed')
     expect(getSizeMode(fixed, 'height', context)).toBe('fill')
     expect(fixed).toMatchObject({ width: 155, flex: undefined, flexBasis: 'auto', flexGrow: 0, alignSelf: 'stretch' })
+  })
+
+  it('keeps the preferred width while the parent changes size and direction', () => {
+    const context = getFlexSizingContext(store.getState(), 'button')
+    const preferred = { marginLeft: 8, ...sizeModeStyle('width', 'preferred', context, 280) }
+    expect(getSizeMode(preferred, 'width', context)).toBe('preferred')
+    expect(resolvePreferredSize(preferred, 'height', { width: 188 })).toMatchObject({ width: 280, maxWidth: 180 })
+    expect(resolvePreferredSize(preferred, 'width', { width: 408 })).toMatchObject({ width: 280, maxWidth: 400, flexShrink: 1 })
+    const fixed = { ...preferred, ...sizeModeStyle('width', 'fixed', context, 280) }
+    expect(resolvePreferredSize(fixed, 'height', { width: 188 })).not.toHaveProperty('maxWidth')
+  })
+
+  it('keeps the resize hit area inside the canvas when a nested node overflows', () => {
+    const canvas = { x: 4, y: 32, width: 360, height: 600 }
+    expect(resizeHandlePosition({ x: 190, y: 430, width: 280, height: 260 }, canvas, 44)).toEqual({ left: 316, top: 556 })
   })
 })
 
