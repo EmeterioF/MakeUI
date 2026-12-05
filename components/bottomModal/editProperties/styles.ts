@@ -331,9 +331,10 @@ export const editPropsStyles = StyleSheet.create({
     // Colour swatch and picker dialog
     colorPickerOverlay: {
         flex: 1,
-        backgroundColor: colors.scrim,
-        justifyContent: 'center',
+        backgroundColor: 'rgba(0,0,0,0.12)',
+        justifyContent: 'flex-end',
         alignItems: 'center',
+        paddingBottom: 8,
     },
     colorPickerContainer: {
         backgroundColor: colors.bg,
@@ -341,6 +342,7 @@ export const editPropsStyles = StyleSheet.create({
         padding: 16,
         width: '88%',
         maxWidth: 340,
+        maxHeight: '92%',
     },
     colorPickerHeader: {
         flexDirection: 'row',

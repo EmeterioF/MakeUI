@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import type { PropertyFieldType } from '@/components/bottomModal/editProperties';
 import { findNode, useComponentNodeStore } from '@/editor/componentNodeStore';
 import { getFlexSizingContext, getSizeMode, sizeModeStyle, type SizeMode } from '@/editor/flexSizing';
-import { DEFAULT_RADIO_OPTIONS } from '@/editor/componentNodeTypes';
+import { getChoiceOptions, type ChoiceOption, type InputKind } from '@/editor/componentNodeTypes';
 
-const ROOT_KEYS = new Set(['content', 'x', 'y', 'inputKind', 'placeholder', 'optionsText', 'required', 'disabled']);
+const ROOT_KEYS = new Set(['content', 'x', 'y', 'placeholder', 'required', 'disabled']);
 
 export function usePropertyEditor() {
     const componentTree = useComponentNodeStore((state) => state.componentTree);
@@ -14,7 +14,7 @@ export function usePropertyEditor() {
 
     const getValue = (key: string): string => {
         if (!selectedNode) return '';
-        if (key === 'optionsText') return selectedNode.optionsText ?? DEFAULT_RADIO_OPTIONS;
+        if (key === 'inputKind') return selectedNode.inputKind ?? 'text';
         if (key === 'widthMode' || key === 'heightMode') {
             const axis = key === 'widthMode' ? 'width' : 'height';
             return getSizeMode(selectedNode.style, axis, getFlexSizingContext(useComponentNodeStore.getState(), selectedNode.id));
@@ -25,6 +25,18 @@ export function usePropertyEditor() {
 
     const handleChange = (key: string, value: string, type: PropertyFieldType) => {
         if (!selectedNode) return;
+
+        if (key === 'inputKind') {
+            const inputKind = value as InputKind;
+            if (inputKind === selectedNode.inputKind) return;
+            const wasChoice = selectedNode.inputKind === 'radio' || selectedNode.inputKind === 'checkbox';
+            const needsOption = (wasChoice || inputKind === 'radio' || inputKind === 'checkbox') && !selectedNode.options?.length;
+            editNode(selectedNode.id, {
+                inputKind,
+                ...(needsOption && { options: wasChoice ? getChoiceOptions(selectedNode) : [{ id: 'option-1', label: 'Option 1' }] }),
+            });
+            return;
+        }
 
         if (key === 'widthMode' || key === 'heightMode' || key === 'width' || key === 'height') {
             const axis = key.startsWith('width') ? 'width' : 'height';
@@ -68,5 +80,8 @@ export function usePropertyEditor() {
         getValue,
         handleChange,
         stepValue,
+        changeOptions: (options: ChoiceOption[]) => {
+            if (selectedNode) editNode(selectedNode.id, { options });
+        },
     };
 }

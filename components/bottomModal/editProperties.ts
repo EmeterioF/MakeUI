@@ -1,6 +1,6 @@
 import { isChoiceInput, type ComponentType, type InputKind } from '@/editor/componentNodeTypes';
 
-export type PropertyFieldType = 'number' | 'color' | 'select' | 'toggle' | 'text' | 'imagePicker';
+export type PropertyFieldType = 'number' | 'color' | 'select' | 'toggle' | 'text' | 'imagePicker' | 'choiceOptions';
 
 export type PropertyField = {
     label: string;
@@ -149,7 +149,7 @@ const COMPONENT_PROPERTIES: Partial<Record<ComponentType, PropertySection>> = {
                 { label: 'Input type', key: 'inputKind', type: 'select' },
                 { label: 'Label', key: 'content', type: 'text', hint: 'Field label' },
                 { label: 'Placeholder', key: 'placeholder', type: 'text', hint: 'Example input' },
-                { label: 'Radio options', key: 'optionsText', type: 'text', hint: 'One option per line', description: 'One option per line' },
+                { label: 'Options', key: 'options', type: 'choiceOptions' },
                 { label: 'Required', key: 'required', type: 'toggle' },
                 { label: 'Disabled', key: 'disabled', type: 'toggle' },
                 ...TEXT_APPEARANCE,
@@ -216,7 +216,8 @@ export function getPropertiesForComponent(type: ComponentType, inputKind?: Input
     return sections.map((section) => section.header === 'Input' ? {
         ...section,
         groups: section.groups.map((group) => ({ ...group, fields: group.fields.filter(({ key }) => {
-            if (key === 'optionsText') return inputKind === 'radio';
+            if (key === 'options') return inputKind === 'radio' || inputKind === 'checkbox';
+            if (key === 'content' && inputKind === 'checkbox') return false;
             return key !== 'placeholder' || !isChoiceInput(inputKind);
         }) })),
     } : section);
@@ -228,7 +229,7 @@ const QUICK_PROPERTY_KEYS: Record<ComponentType, string[]> = {
     Button: ['content', 'fontSize', 'color', 'backgroundColor'],
     Image: ['content', 'width', 'height', 'resizeMode'],
     ScrollView: ['horizontal', 'gap'],
-    TextInput: ['inputKind', 'content', 'placeholder', 'optionsText', 'required', 'disabled'],
+    TextInput: ['inputKind', 'content', 'placeholder', 'options', 'required', 'disabled'],
 };
 
 export function getQuickProperties(type: ComponentType, inputKind?: InputKind) {

@@ -3,6 +3,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { Image, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors } from '@/constants/theme';
+import { useColorPreviewStore } from '@/editor/colorPreviewStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { getTextInputStyles, isChoiceInput, readScrollFlag, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
 import { GestureAncestorContext, ResizeTargetContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
@@ -36,6 +37,8 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
     const ancestors = useGestureAncestorRefs();
     const childAncestors = useMemo(() => [...ancestors, ...refs], [ancestors, refs]);
     const [draftSize, setDraftSize] = useState<ComponentStyle | null>(null);
+    const colorPreview = useColorPreviewStore((state) => state.preview?.nodeId === node.id ? state.preview : null);
+    const renderedNode = colorPreview ? { ...node, style: { ...node.style, [colorPreview.field]: colorPreview.color } } : node;
     useEffect(() => {
         if (!isResizing) setDraftSize(null);
     }, [isResizing]);
@@ -46,10 +49,10 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
                 ref={layoutRef}
                 collapsable={false}
                 onLayout={reportLayout}
-                style={[getOuterStyle(isResizing && draftSize ? { ...node, style: { ...node.style, ...draftSize } } : node), animatedStyle]}
+                style={[getOuterStyle(isResizing && draftSize ? { ...renderedNode, style: { ...renderedNode.style, ...draftSize } } : renderedNode), animatedStyle]}
             >
                 <GestureAncestorContext.Provider value={childAncestors}>
-                    <NodeContent node={node} interactive previewInputs={false} />
+                    <NodeContent node={renderedNode} interactive previewInputs={false} />
                     {(selected || dropTarget) && (
                         <View pointerEvents="none" style={[styles.outline, dropTarget && styles.dropOutline]} />
                     )}

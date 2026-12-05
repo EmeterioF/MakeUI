@@ -5,14 +5,19 @@ export const INPUT_TYPE_LABELS = {
     checkbox: 'Checkbox', radio: 'Radio group', switch: 'Switch',
 } as const;
 export type InputKind = keyof typeof INPUT_TYPE_LABELS;
-export const DEFAULT_RADIO_OPTIONS = 'Option 1\nOption 2';
+const DEFAULT_RADIO_OPTIONS = 'Option 1\nOption 2';
+export type ChoiceOption = { id: string; label: string };
 
 export function isChoiceInput(kind?: InputKind): kind is 'checkbox' | 'radio' | 'switch' {
     return kind === 'checkbox' || kind === 'radio' || kind === 'switch';
 }
 
-export function getRadioOptions(optionsText = DEFAULT_RADIO_OPTIONS) {
-    return [...new Set(optionsText.split(/\r?\n/).map((option) => option.trim()).filter(Boolean))];
+export function getChoiceOptions(node: Pick<ComponentNode, 'inputKind' | 'content' | 'options' | 'optionsText'>): ChoiceOption[] {
+    if (node.options?.length) return node.options;
+    const labels = node.inputKind === 'radio'
+        ? [...new Set((node.optionsText ?? DEFAULT_RADIO_OPTIONS).split(/\r?\n/).map((option) => option.trim()).filter(Boolean))]
+        : [node.content || 'Checkbox'];
+    return (labels.length ? labels : ['Option 1']).map((label, index) => ({ id: `option-${index + 1}`, label }));
 }
 
 export function getInputBehavior(kind?: InputKind) {
@@ -86,6 +91,7 @@ export interface ComponentNode {
     content?: string;
     inputKind?: InputKind;
     placeholder?: string;
+    options?: ChoiceOption[];
     optionsText?: string;
     required?: boolean;
     disabled?: boolean;

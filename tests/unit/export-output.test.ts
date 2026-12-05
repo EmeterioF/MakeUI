@@ -164,17 +164,20 @@ describe('generated screen: parses and is importable', () => {
 
   it('exports interactive choice controls and groups radio options under one state value', () => {
     const code = generate([
-      { id: 'check', type: 'TextInput', inputKind: 'checkbox', x: 0, y: 0, style: {} },
+      { id: 'check', type: 'TextInput', inputKind: 'checkbox', options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }], x: 0, y: 0, style: {} },
       { id: 'radio', type: 'TextInput', inputKind: 'radio', optionsText: '  One\n\nTwo\nOne', x: 0, y: 0, style: {} },
       { id: 'switch', type: 'TextInput', inputKind: 'switch', x: 0, y: 0, style: {} },
     ])
     expect(() => parseCode(code)).not.toThrow()
     expect(code).toContain('accessibilityRole="checkbox"')
-    expect(code).toContain('aria-checked={textinput1}')
+    expect(code.match(/accessibilityRole="checkbox"/g)).toHaveLength(2)
+    expect(code).toContain("aria-checked={textinput1.includes('a')}")
+    expect(code).toContain("aria-checked={textinput1.includes('b')}")
     expect(code).toContain('accessibilityRole="radiogroup"')
     expect(code.match(/accessibilityRole="radio"/g)).toHaveLength(2)
-    expect(code).toContain("setTextinput2('One')")
-    expect(code).toContain("setTextinput2('Two')")
+    expect(code).toContain("setTextinput2('option-1')")
+    expect(code).toContain("setTextinput2('option-2')")
+    expect(code).toContain("accessibilityLabel={'One'}")
     expect(code).toContain('<Switch value={textinput3} onValueChange={setTextinput3}')
   })
 })

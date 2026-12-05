@@ -1,4 +1,4 @@
-import { getInputBehavior, getRadioOptions, getTextInputStyles, isChoiceInput, readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
+import { getChoiceOptions, getInputBehavior, getTextInputStyles, isChoiceInput, readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
 
 type RenderResult = {
     jsx: string;
@@ -127,23 +127,27 @@ function renderChoiceInput(node: ComponentNode, kind: 'checkbox' | 'radio' | 'sw
 
     context.usesChoice = true;
     if (kind === 'switch') context.usesSwitch = true;
-    context.stateLines.push(`    const [${name}, ${setter}] = React.useState${kind === 'radio' ? '<string | null>(null)' : '(false)'};`);
+    const initialState = { radio: '<string | null>(null)', checkbox: '<string[]>([])', switch: '(false)' };
+    context.stateLines.push(`    const [${name}, ${setter}] = React.useState${initialState[kind]};`);
 
     const rows = kind === 'switch' ? [
         `${row}<View style={styles.choiceRow}>`,
         `${content}<Switch value={${name}} onValueChange={${setter}} accessibilityLabel={${toStyleValue(title)}}${disabled} />`,
         `${content}${text(title)}`,
         `${row}</View>`,
-    ] : (kind === 'radio' ? getRadioOptions(node.optionsText) : [title]).flatMap((label) => {
-        const selected = kind === 'radio' ? `${name} === ${toStyleValue(label)}` : name;
-        const onPress = kind === 'radio' ? `${setter}(${toStyleValue(label)})` : `${setter}((checked) => !checked)`;
+    ] : getChoiceOptions(node).flatMap(({ id, label }, index) => {
+        const option = toStyleValue(id);
+        const displayLabel = `${label.trim() || `Option ${index + 1}`}${kind === 'checkbox' && node.required ? ' *' : ''}`;
+        const selected = kind === 'radio' ? `${name} === ${option}` : `${name}.includes(${option})`;
+        const onPress = kind === 'radio' ? `${setter}(${option})`
+            : `${setter}((checked) => checked.includes(${option}) ? checked.filter((id) => id !== ${option}) : [...checked, ${option}])`;
         const markStyle = kind === 'radio' ? 'styles.radioMark' : `${selected} && styles.choiceChecked`;
         const indicator = kind === 'radio' ? '<View style={styles.radioDot} />' : '<Text style={styles.choiceCheck}>✓</Text>';
         return [
-            `${row}<Pressable style={styles.choiceRow} accessibilityRole="${kind}" accessibilityLabel={${toStyleValue(label)}}`,
+            `${row}<Pressable style={styles.choiceRow} accessibilityRole="${kind}" accessibilityLabel={${toStyleValue(displayLabel)}}`,
             `${content}accessibilityState={{ checked: ${selected}${checkedState} }} aria-checked={${selected}}${disabled} onPress={() => ${onPress}}>`,
             `${content}<View style={[styles.choiceMark, ${markStyle}]}>{${selected} && ${indicator}}</View>`,
-            `${content}${text(label)}`,
+            `${content}${text(displayLabel)}`,
             `${row}</Pressable>`,
         ];
     });

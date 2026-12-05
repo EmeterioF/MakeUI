@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { getRadioOptions, getTextInputStyles, type ComponentNode } from '@/editor/componentNodeTypes';
+import { getChoiceOptions, getTextInputStyles, type ComponentNode } from '@/editor/componentNodeTypes';
 
 export function ChoiceInputNode({ node, editable }: { node: ComponentNode; editable: boolean }) {
     const [value, setValue] = useState<string | null>(null);
     const [checked, setChecked] = useState(false);
+    const [checkedOptions, setCheckedOptions] = useState<string[]>([]);
     const kind = node.inputKind;
     const label = node.content || (kind === 'radio' ? 'Choose an option' : kind === 'switch' ? 'Switch' : 'Checkbox');
     const title = node.required ? `${label} *` : label;
     const disabled = !editable || !!node.disabled;
     const { color, fontSize, fontWeight, textAlign, ...box } = getTextInputStyles(node.style).field;
     const textStyle = { color, fontSize, fontWeight, textAlign, flexShrink: 1 };
-    const choices = kind === 'radio' ? getRadioOptions(node.optionsText) : [title];
+    const choices = getChoiceOptions(node);
 
     return (
         <View pointerEvents={editable ? 'auto' : 'none'} accessibilityElementsHidden={!editable}
@@ -25,14 +26,19 @@ export function ChoiceInputNode({ node, editable }: { node: ComponentNode; edita
             ) : (
                 <View accessibilityRole={kind === 'radio' ? 'radiogroup' : undefined} accessibilityLabel={kind === 'radio' ? title : undefined}>
                     {kind === 'radio' && <Text style={textStyle}>{title}</Text>}
-                    {choices.map((choice) => {
-                        const selected = kind === 'radio' ? value === choice : checked;
+                    {choices.map(({ id, label }, index) => {
+                        const choice = `${label.trim() || `Option ${index + 1}`}${kind === 'checkbox' && node.required ? ' *' : ''}`;
+                        const selected = kind === 'radio' ? value === id : checkedOptions.includes(id);
                         return (
-                            <Pressable key={choice} style={styles.row} disabled={disabled}
+                            <Pressable key={id} style={styles.row} disabled={disabled}
                                 accessibilityRole={kind === 'radio' ? 'radio' : 'checkbox'} accessibilityLabel={choice}
                                 accessibilityState={{ checked: selected, disabled }}
                                 aria-checked={selected}
-                                onPress={() => kind === 'radio' ? setValue(choice) : setChecked((current) => !current)}>
+                                onPress={() => {
+                                    if (kind === 'radio') setValue(id);
+                                    else setCheckedOptions((current) => current.includes(id)
+                                        ? current.filter((selectedID) => selectedID !== id) : [...current, id]);
+                                }}>
                                 <View style={[styles.mark, kind === 'radio' && styles.radioMark, kind !== 'radio' && selected && styles.checked]}>
                                     {selected && (kind === 'radio' ? <View style={styles.radioDot} /> : <Text style={styles.check}>✓</Text>)}
                                 </View>

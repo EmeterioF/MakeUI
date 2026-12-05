@@ -11,17 +11,19 @@ import { colors } from '@/constants/theme';
 import { PressableScale } from '@/components/common/PressableScale';
 import { AnimatedChevron } from '@/components/common/AnimatedChevron';
 import { InputTypePicker } from '@/components/editor/InputTypePicker';
-import { INPUT_TYPE_LABELS, type InputKind } from '@/editor/componentNodeTypes';
+import { INPUT_TYPE_LABELS, type ComponentNode, type InputKind } from '@/editor/componentNodeTypes';
+import type { ColorField } from '@/editor/colorPreviewStore';
 
 type PropertyFieldInputProps = {
     item: PropertyField;
     compact?: boolean;
+    node: ComponentNode;
     value: string;
     onChange: (key: string, value: string, type: PropertyFieldType) => void;
     onStep: (key: string, delta: number) => void;
 };
 
-export function PropertyFieldInput({ item, compact = false, value, onChange, onStep }: PropertyFieldInputProps) {
+export function PropertyFieldInput({ item, node, compact = false, value, onChange, onStep }: PropertyFieldInputProps) {
     if (item.key === 'inputKind') {
         return <InputTypeField value={value as InputKind || 'text'} onChange={(kind) => onChange(item.key, kind, item.type)} />;
     }
@@ -40,7 +42,8 @@ export function PropertyFieldInput({ item, compact = false, value, onChange, onS
     }
 
     if (item.type === 'color') {
-        return <ColorPickerInput value={value} onChange={(color) => onChange(item.key, color, item.type)} />;
+        return <ColorPickerInput node={node} field={item.key as ColorField} value={value}
+            onChange={(color) => onChange(item.key, color, item.type)} />;
     }
 
     if (item.type === 'toggle') {
@@ -84,9 +87,7 @@ export function PropertyFieldInput({ item, compact = false, value, onChange, onS
                 accessibilityLabel={item.label}
                 value={value}
                 onChangeText={(text) => onChange(item.key, text, item.type)}
-                style={[styles.input, item.key === 'optionsText' && { minHeight: 88, textAlignVertical: 'top', paddingVertical: 8 }]}
-                multiline={item.key === 'optionsText'}
-                submitBehavior={item.key === 'optionsText' ? 'newline' : undefined}
+                style={styles.input}
                 placeholder={item.hint ?? 'Enter text'}
                 placeholderTextColor={colors.textSecondary}
             />

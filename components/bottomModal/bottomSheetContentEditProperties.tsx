@@ -12,7 +12,8 @@ import { AnimatedChevron } from '@/components/common/AnimatedChevron';
 import { PressableScale } from '@/components/common/PressableScale';
 import { usePropertyEditor } from '@/components/bottomModal/editProperties/usePropertyEditor';
 import { PropertyFieldInput } from '@/components/bottomModal/editProperties/PropertyFieldInput';
-import type { ComponentType } from '@/editor/componentNodeTypes';
+import { getChoiceOptions, type ComponentType } from '@/editor/componentNodeTypes';
+import { ChoiceOptionsInput } from '@/components/bottomModal/editProperties/inputs/ChoiceOptionsInput';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { findParentAndIndex } from '@/editor/componentNodeTreeUtils';
 
@@ -70,7 +71,9 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onResize
         scroll.current?.scrollTo({ y: 0, animated: false });
     };
 
-    const renderField = (field: PropertyField) => (
+    const renderField = (field: PropertyField) => field.type === 'choiceOptions' && editor.selectedNode ? (
+        <ChoiceOptionsInput key={field.key} options={getChoiceOptions(editor.selectedNode)} onChange={editor.changeOptions} />
+    ) : (
         <View key={field.key} style={[styles.propertyRow, !showAll && styles.quickPropertyRow]}>
             <View style={styles.propertyLabelGroup}>
                 <View style={styles.rowIconSlot} accessibilityElementsHidden importantForAccessibility="no">
@@ -87,6 +90,7 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onResize
                 value={editor.getValue(field.key)}
                 onChange={editor.handleChange}
                 onStep={editor.stepValue}
+                node={editor.selectedNode!}
             />
         </View>
     );

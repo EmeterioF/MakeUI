@@ -108,6 +108,7 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
                 setChoosingInput(false);
                 addAndClose({
                     ...TextInputDefault, inputKind,
+                    options: inputKind === 'radio' || inputKind === 'checkbox' ? [{ id: 'option-1', label: 'Option 1' }] : undefined,
                     content: inputKind === 'radio' ? 'Choose an option' : TextInputDefault.content,
                     style: isChoiceInput(inputKind)
                         ? { ...TextInputDefault.style, borderWidth: 0, padding: 0, minHeight: 44 }
