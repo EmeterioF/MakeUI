@@ -129,7 +129,7 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         const { componentTree, canvasConfig } = get();
         const baseNode: ComponentNode = { ...node, id: generateId() };
         const newNode = addNodeToCanvas(baseNode, canvasConfig.layoutMode);
-        set({ componentTree: [...componentTree, newNode], selectedID: newNode.id });
+        set({ componentTree: [...componentTree, newNode], selectedID: null });
     },
 
     duplicateNode: (id) => {
@@ -147,6 +147,22 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
                 }))[0];
 
             return { componentTree, selectedID: duplicate.id };
+        });
+    },
+
+    moveNodeBy: (id, offset) => {
+        set((state) => {
+            const location = findParentAndIndex(state.componentTree, id);
+            if (!location) return state;
+            const { parentId, index, siblings } = location;
+            const destination = index + offset;
+            if (destination < 0 || destination >= siblings.length) return state;
+
+            const reordered = [...siblings];
+            [reordered[index], reordered[destination]] = [reordered[destination], reordered[index]];
+            return { componentTree: parentId === null
+                ? reordered
+                : updateTreeById(state.componentTree, parentId, (parent) => ({ ...parent, children: reordered }))[0] };
         });
     },
 
@@ -286,7 +302,6 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
 
         set({
             componentTree: nextTree,
-            selectedID: id,
             hoveredParentID: null,
         });
         return true;
@@ -319,7 +334,6 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
             componentTree: parentId === null
                 ? reordered
                 : updateTreeById(componentTree, parentId, (parent) => ({ ...parent, children: reordered }))[0],
-            selectedID: id,
             hoveredParentID: null,
         });
         return true;

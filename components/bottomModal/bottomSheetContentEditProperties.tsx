@@ -13,17 +13,20 @@ import { PressableScale } from '@/components/common/PressableScale';
 import { usePropertyEditor } from '@/components/bottomModal/editProperties/usePropertyEditor';
 import { PropertyFieldInput } from '@/components/bottomModal/editProperties/PropertyFieldInput';
 import type { ComponentType } from '@/editor/componentNodeTypes';
+import { useComponentNodeStore } from '@/editor/componentNodeStore';
+import { findParentAndIndex } from '@/editor/componentNodeTreeUtils';
 
 type Props = {
     onBack: () => void;
     onDelete: () => void;
     onDuplicate: () => void;
+    onResize: () => void;
     // Lets the panel grow while all properties are shown.
     onExpandChange?: (expanded: boolean) => void;
 };
 
 const COMPONENT_LABELS: Record<ComponentType, string> = {
-    View: 'View', Text: 'Text', Button: 'Button', Image: 'Image', ScrollView: 'Scroll view',
+    View: 'View', Text: 'Text', Button: 'Button', Image: 'Image', ScrollView: 'Scroll view', TextInput: 'Text input',
 };
 
 export default function BottomSheetContentEditProperties(props: Props) {
@@ -33,13 +36,19 @@ export default function BottomSheetContentEditProperties(props: Props) {
     return <PropertiesSheet key={editor.selectedNode.id} type={editor.selectedNode.type} editor={editor} {...props} />;
 }
 
-function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpandChange }: Props & {
+function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onResize, onExpandChange }: Props & {
     type: ComponentType;
     editor: ReturnType<typeof usePropertyEditor>;
 }) {
     const sections = useMemo(() => getPropertiesForComponent(type), [type]);
     const quickProperties = useMemo(() => getQuickProperties(type), [type]);
     const [showAll, setShowAll] = useState(false);
+    const [showMove, setShowMove] = useState(false);
+    const tree = useComponentNodeStore((state) => state.componentTree);
+    const selectNode = useComponentNodeStore((state) => state.selectNode);
+    const moveNodeBy = useComponentNodeStore((state) => state.moveNodeBy);
+    const id = editor.selectedNode!.id;
+    const location = findParentAndIndex(tree, id);
     const [activeTab, setActiveTab] = useState(sections[0].header);
     const [query, setQuery] = useState('');
     const [openGroups, setOpenGroups] = useState<string[]>([]);
@@ -127,33 +136,35 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
         <View style={styles.actionContainer}>
             <PressableScale
                 accessibilityRole="button"
-                accessibilityLabel="Back"
+                accessibilityLabel="Close component properties"
                 onPress={onBack}
                 style={styles.iconButton}
             >
-                <Ionicons name="chevron-back" size={24} color={colors.text} />
+                <Ionicons name="close-outline" size={24} color={colors.text} />
             </PressableScale>
             <View style={styles.titleGroup}>
                 <Ionicons name={componentIcon(type)} size={20} color={colors.text} />
                 <Text accessibilityRole="header" numberOfLines={1} style={styles.panelTitle}>{COMPONENT_LABELS[type]} properties</Text>
             </View>
-            <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel="Duplicate selected component"
-                onPress={onDuplicate}
-                style={styles.iconButton}
-            >
-                <Ionicons name="copy-outline" size={22} color={colors.text} />
-            </PressableScale>
-            <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel="Delete selected component"
-                onPress={onDelete}
-                style={[styles.iconButton, styles.iconButtonDanger]}
-            >
-                <Ionicons name="trash-outline" size={22} color={colors.danger} />
-            </PressableScale>
+            {location?.parentId && (
+                <PressableScale accessibilityRole="button" accessibilityLabel="Select parent component"
+                    onPress={() => selectNode(location.parentId)} style={styles.iconButton}>
+                    <Ionicons name="layers-outline" size={20} color={colors.text} />
+                </PressableScale>
+            )}
         </View>
+        <View style={styles.componentActions} accessibilityRole="toolbar">
+            <ComponentAction label="Move" icon="swap-vertical-outline" onPress={() => setShowMove((open) => !open)} expanded={showMove} />
+            <ComponentAction label="Resize" icon="resize-outline" onPress={onResize} />
+            <ComponentAction label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
+            <ComponentAction label="Delete" icon="trash-outline" onPress={onDelete} danger />
+        </View>
+        {showMove && location && (
+            <View style={styles.componentActions}>
+                <ComponentAction label="Move earlier" icon="arrow-up-outline" disabled={location.index === 0} onPress={() => moveNodeBy(id, -1)} />
+                <ComponentAction label="Move later" icon="arrow-down-outline" disabled={location.index === location.siblings.length - 1} onPress={() => moveNodeBy(id, 1)} />
+            </View>
+        )}
         <ScrollView
             ref={scroll}
             keyboardShouldPersistTaps="handled"
@@ -251,5 +262,23 @@ function PropertiesSheet({ type, editor, onBack, onDelete, onDuplicate, onExpand
             ) : activeSection.groups.map((group) => renderGroup(group, activeSection.groups.length > 1))}
         </ScrollView>
         </View>
+    );
+}
+
+function ComponentAction({ label, icon, onPress, expanded, disabled, danger }: {
+    label: string;
+    icon: React.ComponentProps<typeof Ionicons>['name'];
+    onPress: () => void;
+    expanded?: boolean;
+    disabled?: boolean;
+    danger?: boolean;
+}) {
+    const color = danger ? colors.danger : colors.text;
+    return (
+        <PressableScale accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded, disabled }}
+            onPress={onPress} disabled={disabled} style={[styles.componentAction, disabled && styles.componentActionDisabled]}>
+            <Ionicons name={icon} size={15} color={color} />
+            <Text numberOfLines={1} style={[styles.componentActionLabel, { color }]}>{label}</Text>
+        </PressableScale>
     );
 }

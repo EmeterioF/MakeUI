@@ -1,29 +1,33 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { useAiSuggestionStore } from '@/editor/aiSuggestionStore';
 import type { useEditorFileActions } from '@/components/editor/useEditorFileActions';
-import { EditorToolbar } from '@/components/editor/EditorToolbar';
+import { EditorToolbar, TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
 import { EditorPanel } from '@/components/editor/EditorPanel';
 import { EditorMorePanel } from '@/components/editor/EditorMorePanel';
 import { AddComponentMenu } from '@/components/editor/AddComponentMenu';
 import { componentIcon } from '@/components/bottomModal/editProperties/propertyIcons';
-import { ButtonDefault, ImageDefault, ScrollViewDefault, TextDefault, ViewDefault } from '@/editor/defaultNodes';
+import { ButtonDefault, ImageDefault, ScrollViewDefault, TextDefault, TextInputDefault, ViewDefault } from '@/editor/defaultNodes';
 import BottomSheetContentCanvasSettings from '@/components/bottomModal/bottomSheetContentCanvasSettings';
 import BottomSheetContentEditProperties from '@/components/bottomModal/bottomSheetContentEditProperties';
+import { PressableScale } from '@/components/common/PressableScale';
+import { colors, floating } from '@/constants/theme';
 
 type Panel = 'canvasSettings' | 'more' | null;
 
 // Editor chrome: floating toolbar plus on-demand floating panels. No drawers.
 // The properties panel shows whenever a component is selected.
-export default function BottomSheet({ onOpenTutorial, fileActions }: {
+export default function BottomSheet({ onOpenTutorial, onPreview, fileActions }: {
     onOpenTutorial: () => void;
+    onPreview: () => void;
     fileActions: ReturnType<typeof useEditorFileActions>;
 }) {
     const [panel, setPanel] = useState<Panel>(null);
     const [addMenuOpen, setAddMenuOpen] = useState(false);
     const [propertiesExpanded, setPropertiesExpanded] = useState(false);
+    const [resizingID, setResizingID] = useState<string | null>(null);
 
     const selectedID = useComponentNodeStore((s) => s.selectedID);
     const selectNode = useComponentNodeStore((s) => s.selectNode);
@@ -34,11 +38,11 @@ export default function BottomSheet({ onOpenTutorial, fileActions }: {
 
     // Selecting a component hands the space to its properties panel.
     useEffect(() => {
+        setPropertiesExpanded(false);
+        setResizingID(null);
         if (selectedID) {
             setPanel(null);
             setAddMenuOpen(false);
-        } else {
-            setPropertiesExpanded(false);
         }
     }, [selectedID]);
 
@@ -68,17 +72,30 @@ export default function BottomSheet({ onOpenTutorial, fileActions }: {
     const addMenuItems = [
         { label: 'View', icon: componentIcon('View'), onPress: addAndClose(ViewDefault) },
         { label: 'Text', icon: componentIcon('Text'), onPress: addAndClose(TextDefault) },
+        { label: 'Text input', icon: componentIcon('TextInput'), onPress: addAndClose(TextInputDefault) },
         { label: 'Button', icon: componentIcon('Button'), onPress: addAndClose(ButtonDefault) },
         { label: 'Image', icon: componentIcon('Image'), onPress: addAndClose(ImageDefault) },
-        { label: 'ScrollView', icon: componentIcon('ScrollView'), onPress: addAndClose(ScrollViewDefault) },
+        { label: 'Scroll view', icon: componentIcon('ScrollView'), onPress: addAndClose(ScrollViewDefault) },
     ];
 
     const toolbarItems = [
         { label: 'Add', icon: 'add' as const, onPress: toggleAddMenu, active: addMenuOpen },
+        { label: 'Preview', icon: 'play-outline' as const, onPress: () => { closeAll(); onPreview(); } },
         { label: 'Share', icon: 'share-social-outline' as const, onPress: () => { closeAll(); void fileActions.saveAndShare(); }, disabled: fileActions.isSaving },
         { label: 'Settings', icon: 'settings-outline' as const, onPress: () => showPanel('canvasSettings'), active: panel === 'canvasSettings' },
         { label: 'AI', icon: 'sparkles-outline' as const, onPress: () => { closeAll(); void useAiSuggestionStore.getState().fetchSuggestions(); }, disabled: aiLoading || fileActions.isSaving },
     ];
+
+    if (selectedID !== null && resizingID === selectedID) {
+        return (
+            <View style={[styles.resizeBar, floating]}>
+                <Text style={styles.resizeHint}>Drag the corner handle to resize</Text>
+                <PressableScale accessibilityRole="button" onPress={() => setResizingID(null)} style={styles.done}>
+                    <Text style={styles.doneLabel}>Done</Text>
+                </PressableScale>
+            </View>
+        );
+    }
 
     return (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -93,6 +110,7 @@ export default function BottomSheet({ onOpenTutorial, fileActions }: {
                             deleteNode(selectedID);
                         }}
                         onDuplicate={() => duplicateNode(selectedID)}
+                        onResize={() => { setPropertiesExpanded(false); setResizingID(selectedID); }}
                         onExpandChange={setPropertiesExpanded}
                     />
                 </EditorPanel>
@@ -114,3 +132,14 @@ export default function BottomSheet({ onOpenTutorial, fileActions }: {
         </View>
     );
 }
+
+const styles = StyleSheet.create({
+    resizeBar: {
+        position: 'absolute', left: 12, right: 12, bottom: TOOLBAR_BOTTOM, minHeight: TOOLBAR_HEIGHT,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+        paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg,
+    },
+    resizeHint: { flex: 1, fontSize: 14, color: colors.textSecondary },
+    done: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: colors.text, borderRadius: 10 },
+    doneLabel: { color: colors.bg, fontWeight: '600' },
+});

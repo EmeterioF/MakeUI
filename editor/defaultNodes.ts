@@ -48,3 +48,16 @@ export const ImageDefault: Omit<ComponentNode, 'id'> = {
     style: { width: 160, height: 120, resizeMode: 'cover', marginTop: 8, marginLeft: 8 },
     content: '',
 };
+
+export const TextInputDefault: Omit<ComponentNode, 'id'> = {
+    type: 'TextInput',
+    x: 0, y: 0,
+    style: {
+        minHeight: 66, padding: 10, borderWidth: 1, borderRadius: 8,
+        borderColor: '#A0A0A0', backgroundColor: '#FFFFFF', fontSize: 16,
+        color: '#202020', margin: 8,
+    },
+    content: 'Label',
+    placeholder: 'Enter text',
+    inputKind: 'text',
+};

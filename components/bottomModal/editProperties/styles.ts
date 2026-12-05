@@ -5,6 +5,15 @@ import { colors } from '@/constants/theme';
 const TARGET = 44;
 
 export const editPropsStyles = StyleSheet.create({
+    componentActions: {
+        flexDirection: 'row', gap: 4, paddingHorizontal: 10, paddingBottom: 5,
+    },
+    componentAction: {
+        flex: 1, minHeight: 44, paddingHorizontal: 3, gap: 3,
+        alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.surface,
+    },
+    componentActionLabel: { fontSize: 11, fontWeight: '600' },
+    componentActionDisabled: { opacity: 0.4 },
     scroll: {
         flex: 1,
     },

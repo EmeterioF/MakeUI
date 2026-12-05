@@ -1,5 +1,15 @@
-export type ComponentType = 'View' | 'Text' | 'Button' | 'Image' | 'ScrollView';
+export type ComponentType = 'View' | 'Text' | 'Button' | 'Image' | 'ScrollView' | 'TextInput';
 export type LayoutMode = 'flex';
+export type InputKind = 'text' | 'email' | 'number' | 'password' | 'multiline';
+
+export function getInputBehavior(kind?: InputKind) {
+    return {
+        keyboardType: kind === 'email' ? 'email-address' as const : kind === 'number' ? 'numeric' as const : undefined,
+        secureTextEntry: kind === 'password',
+        multiline: kind === 'multiline',
+        autoCapitalize: kind === 'email' || kind === 'password' ? 'none' as const : undefined,
+    };
+}
 
 export interface ComponentStyle {
     width?: number | string;
@@ -61,7 +71,23 @@ export interface ComponentNode {
     y: number;
     style: ComponentStyle;
     content?: string;
+    inputKind?: InputKind;
+    placeholder?: string;
+    required?: boolean;
+    disabled?: boolean;
     children?: ComponentNode[];
+}
+
+export function getTextInputStyles(style: ComponentStyle) {
+    const {
+        color, fontSize, fontWeight, textAlign, padding, paddingTop, paddingRight, paddingBottom,
+        paddingLeft, borderWidth, borderColor, borderRadius, backgroundColor, ...box
+    } = style;
+    return {
+        box,
+        field: { color, fontSize, fontWeight, textAlign, padding, paddingTop, paddingRight, paddingBottom,
+            paddingLeft, borderWidth, borderColor, borderRadius, backgroundColor, flexGrow: 1, minHeight: 44 },
+    };
 }
 
 export type Rect = { x: number; y: number; width: number; height: number };
@@ -107,6 +133,7 @@ export interface CanvasState {
     selectParentNode: (id: string) => void;
     addNode: (node: Omit<ComponentNode, 'id'>) => void;
     duplicateNode: (id: string) => void;
+    moveNodeBy: (id: string, offset: -1 | 1) => void;
     deleteNode: (id: string | null) => void;
     editNode: (id: string, updates: Partial<Omit<ComponentNode, 'id'>>) => void;
     updateNodeLayout: (id: string, rect: Rect) => void;

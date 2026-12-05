@@ -34,6 +34,14 @@ const SIZE: PropertyGroup = {
     ],
 };
 
+const SIZING_MODE: PropertyGroup = {
+    title: 'Sizing mode',
+    fields: ['width', 'height'].map((axis) => ({
+        label: `${axis === 'width' ? 'Width' : 'Height'} mode`, key: `${axis}Mode`, type: 'select',
+        options: ['fit', 'fill', 'fixed'], searchTerms: 'fit content fill available space fixed size',
+    })),
+};
+
 const ALIGN_ITEMS = ['flex-start', 'center', 'flex-end', 'stretch', 'baseline'];
 
 const ARRANGE_CHILDREN: PropertyGroup = {
@@ -133,6 +141,20 @@ const TEXT_APPEARANCE: PropertyField[] = [
 ];
 
 const COMPONENT_PROPERTIES: Partial<Record<ComponentType, PropertySection>> = {
+    TextInput: {
+        header: 'Input',
+        groups: [{
+            title: 'Input',
+            fields: [
+                { label: 'Input type', key: 'inputKind', type: 'select', options: ['text', 'email', 'number', 'password', 'multiline'], defaultValue: 'text' },
+                { label: 'Label', key: 'content', type: 'text', hint: 'Field label' },
+                { label: 'Placeholder', key: 'placeholder', type: 'text', hint: 'Example input' },
+                { label: 'Required', key: 'required', type: 'toggle' },
+                { label: 'Disabled', key: 'disabled', type: 'toggle' },
+                ...TEXT_APPEARANCE,
+            ],
+        }],
+    },
     Text: {
         header: 'Text',
         groups: [{
@@ -178,6 +200,7 @@ export function getPropertiesForComponent(type: ComponentType): PropertySection[
         header: 'Layout',
         groups: [
             SIZE,
+            SIZING_MODE,
             ...(isContainer ? [ARRANGE_CHILDREN] : []),
             SPACING,
             SIZE_LIMITS,
@@ -196,6 +219,7 @@ const QUICK_PROPERTY_KEYS: Record<ComponentType, string[]> = {
     Button: ['content', 'fontSize', 'color', 'backgroundColor'],
     Image: ['content', 'width', 'height', 'resizeMode'],
     ScrollView: ['horizontal', 'gap'],
+    TextInput: ['inputKind', 'content', 'placeholder', 'required', 'disabled'],
 };
 
 export function getQuickProperties(type: ComponentType) {

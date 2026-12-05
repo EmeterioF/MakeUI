@@ -143,6 +143,24 @@ describe('generated screen: parses and is importable', () => {
       if (code.includes(`<${name}`)) expect(code).toContain(`${name}`)
     }
   })
+
+  it('exports native input variants, labels and settings, including quoted placeholders', () => {
+    const code = generate([
+      { id: 'email', type: 'TextInput', inputKind: 'email', content: 'Email {work}',
+        placeholder: "What's your email?", required: true, x: 0, y: 0, style: { color: '#000', width: 200 } },
+      { id: 'password', type: 'TextInput', inputKind: 'password', disabled: true, x: 0, y: 0, style: {} },
+      { id: 'notes', type: 'TextInput', inputKind: 'multiline', x: 0, y: 0, style: {} },
+    ])
+    const ast = parseCode(code)
+    expect(code).toContain('TextInput, View } from')
+    expect(code).toContain("keyboardType={'email-address'}")
+    expect(code).toContain("{'Email {work} *'}")
+    expect(code).toContain("placeholder={'What\\'s your email?'}")
+    expect(code).toContain('secureTextEntry')
+    expect(code).toContain('editable={false}')
+    expect(code).toContain(' multiline ')
+    expect(jsxElements(ast, styleSheets(ast)).filter(({ name }) => name === 'TextInput')).toHaveLength(3)
+  })
 })
 
 describe('generated screen: style props land on the right element', () => {

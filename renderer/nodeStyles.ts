@@ -1,24 +1,7 @@
-import { StyleSheet, TextStyle, ViewStyle } from 'react-native';
-import { ComponentNode } from '@/editor/componentNodeStore';
-import { colors } from '@/constants/theme';
+import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import type { ComponentNode } from '@/editor/componentNodeTypes';
 
 const base = StyleSheet.create({
-    selected: {
-        borderWidth: 2,
-        borderColor: colors.text,
-        borderStyle: 'dashed',
-        // White ring just inside the black dashes: stays visible on dark components.
-        outlineColor: '#FFFFFF',
-        outlineWidth: 2,
-        outlineOffset: -2,
-        outlineStyle: 'solid',
-    },
-    dropTarget: {
-        borderWidth: 2,
-        borderColor: colors.text,
-        // borderStyle: 'dashed', used for figma like appearance of a parent
-        backgroundColor: colors.selected,
-    },
     buttonLabel: {
         color: '#fff',
         fontSize: 14,
@@ -39,63 +22,34 @@ const base = StyleSheet.create({
     },
 });
 
-export const getNodeStyle = (
-    node: ComponentNode,
-    isSelected: boolean,
-    isDropTarget: boolean
-) => {
-    const selection = isSelected ? base.selected : null;
-    const dropTarget = isDropTarget ? base.dropTarget : null;
-    const nodeStyle = node.style as unknown as ViewStyle & TextStyle;
-    const { color, fontSize, fontWeight, textAlign, resizeMode, ...boxStyle } = node.style;
+export function getNodeStyle(node: ComponentNode) {
+    const { color, fontSize, fontWeight, textAlign, resizeMode, layoutMode: _layoutMode,
+        horizontal: _horizontal, showsVerticalScrollIndicator: _verticalIndicator,
+        showsHorizontalScrollIndicator: _horizontalIndicator, bounces: _bounces,
+        nestedScrollEnabled: _nestedScroll, ...boxStyle } = node.style;
     const {
-        flexDirection,
-        justifyContent,
-        alignItems,
-        flexWrap,
-        gap,
-        rowGap,
-        columnGap,
-        padding,
-        paddingTop,
-        paddingRight,
-        paddingBottom,
-        paddingLeft,
-        ...viewBoxStyle
-    } = node.style as ViewStyle;
-
-    const flexLayout = {
-        flexDirection,
-        justifyContent,
-        alignItems,
-        flexWrap,
-        gap,
-        rowGap,
-        columnGap,
-        padding,
-        paddingTop,
-        paddingRight,
-        paddingBottom,
-        paddingLeft,
-    } as ViewStyle;
+        flexDirection, justifyContent, alignItems, flexWrap, gap, rowGap, columnGap,
+        padding, paddingTop, paddingRight, paddingBottom, paddingLeft, ...viewBoxStyle
+    } = boxStyle;
+    const text: TextStyle = { color, fontSize, fontWeight, textAlign };
+    const flexLayout: ViewStyle = {
+        flexDirection, justifyContent, alignItems, flexWrap, gap, rowGap, columnGap,
+        padding, paddingTop, paddingRight, paddingBottom, paddingLeft,
+    };
 
     return {
-        view: [viewBoxStyle, selection, dropTarget] as ViewStyle[],
-        viewChildren: { flex: 1, ...flexLayout } as ViewStyle,
-        scrollView: [viewBoxStyle, dropTarget] as ViewStyle[],
+        box: boxStyle as ViewStyle,
+        view: viewBoxStyle as ViewStyle,
+        viewChildren: { flexGrow: 1, ...flexLayout } as ViewStyle,
         scrollViewContent: flexLayout,
-        text: [nodeStyle, selection] as TextStyle[],
-        button: [{ justifyContent: 'center', alignItems: 'stretch' }, boxStyle, selection] as ViewStyle[],
-        buttonLabel: [base.buttonLabel, {
-            color: color ?? base.buttonLabel.color,
-            fontSize: fontSize ?? base.buttonLabel.fontSize,
-            fontWeight,
-            textAlign: textAlign ?? base.buttonLabel.textAlign,
-        }] as TextStyle[],
-        image: [boxStyle, selection] as ViewStyle[],
+        text,
+        button: [{ justifyContent: 'center', alignItems: 'stretch' }, boxStyle] as ViewStyle[],
+        buttonLabel: [base.buttonLabel, { ...text, color: color ?? base.buttonLabel.color,
+            fontSize: fontSize ?? base.buttonLabel.fontSize, textAlign: textAlign ?? base.buttonLabel.textAlign }],
+        image: boxStyle as ViewStyle,
         imageResizeMode: resizeMode,
         imageFill: base.imageFill,
         imagePlaceholder: base.imagePlaceholder,
         imagePlaceholderIcon: base.imagePlaceholderIcon,
     };
-};
+}

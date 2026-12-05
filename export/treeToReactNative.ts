@@ -1,4 +1,4 @@
-import { readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
+import { getInputBehavior, getTextInputStyles, readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
 
 type RenderResult = {
     jsx: string;
@@ -8,6 +8,7 @@ type RenderResult = {
 type RenderContext = {
     counters: Record<string, number>;
     usesImagePlaceholder: boolean;
+    usesTextInput: boolean;
 };
 
 const INDENT = '    ';
@@ -36,7 +37,7 @@ const TEXT_ONLY_KEYS = new Set(['fontSize', 'fontWeight', 'color', 'textAlign'])
 
 const invalidStyleKeys = (type: ComponentNode['type']): Set<string> => {
     if (type === 'Image') return NON_STYLE_KEYS;
-    if (type === 'Text') return NON_STYLE_KEYS;
+    if (type === 'Text' || type === 'TextInput') return NON_STYLE_KEYS;
     return new Set([...NON_STYLE_KEYS, ...TEXT_ONLY_KEYS, 'resizeMode']);
 };
 
@@ -76,8 +77,44 @@ const scrollViewProps = (style: ComponentStyle): string =>
         return value === undefined ? '' : ` ${key}={${value}}`;
     }).join('');
 
+function renderTextInput(node: ComponentNode, styleName: string, pad: string): RenderResult {
+    const { box, field } = getTextInputStyles(node.style);
+    const fieldName = `${styleName}Field`;
+    const boxLines = [...toStyleEntries(box, 'View'), '        gap: 4,'];
+    const fieldLines = toStyleEntries({ ...field, minHeight: node.inputKind === 'multiline' ? 88 : 44 }, 'TextInput');
+    if (node.inputKind === 'multiline') fieldLines.push("        textAlignVertical: 'top',");
+    if (node.disabled) fieldLines.push('        opacity: 0.5,');
+    const label = node.content ? `<Text>{${toStyleValue(`${node.content}${node.required ? ' *' : ''}`)}}</Text>` : '';
+    const stringProp = (name: string, value: string) => ` ${name}={${toStyleValue(value)}}`;
+    const props = [
+        stringProp('accessibilityLabel', node.content || node.placeholder || 'Text input'),
+        node.required ? stringProp('accessibilityHint', 'Required') : '',
+        node.placeholder ? stringProp('placeholder', node.placeholder) : '',
+        stringProp('placeholderTextColor', '#6B7280'),
+        stringProp('underlineColorAndroid', 'transparent'),
+        ...Object.entries(getInputBehavior(node.inputKind)).flatMap(([name, value]) => {
+            if (typeof value === 'string') return [stringProp(name, value)];
+            return value === true ? [` ${name}`] : [];
+        }),
+        node.disabled ? ' editable={false} accessibilityState={{ disabled: true }}' : '',
+    ].join('');
+    return {
+        jsx: [
+            `${pad}<View style={styles.${styleName}}>`,
+            ...(label ? [`${pad}${INDENT}${label}`] : []),
+            `${pad}${INDENT}<TextInput${props} style={styles.${fieldName}} />`,
+            `${pad}</View>`,
+        ].join('\n'),
+        styleLines: [...styleBlock(styleName, boxLines), ...styleBlock(fieldName, fieldLines)],
+    };
+}
+
 const renderNode = (node: ComponentNode, context: RenderContext, depth = 2): RenderResult => {
     const styleName = styleNameFor(node.type, context);
+    if (node.type === 'TextInput') {
+        context.usesTextInput = true;
+        return renderTextInput(node, styleName, indent(depth));
+    }
     const entries = toStyleEntries(node.style, node.type);
     const styleLines = styleBlock(styleName, entries);
     const styleAttr = entries.length ? ` style={styles.${styleName}}` : '';
@@ -186,7 +223,7 @@ export const convertTreeToReactNativeCode = (
     canvasConfig: CanvasConfig,
     screenName: string = 'GeneratedScreen',
 ): string => {
-    const context: RenderContext = { counters: {}, usesImagePlaceholder: false };
+    const context: RenderContext = { counters: {}, usesImagePlaceholder: false, usesTextInput: false };
     // Root children sit inside <View style={styles.root}>, so they start one level deeper.
     const rendered = componentTree.map((node) => renderNode(node, context, 3));
     const treeJsx = rendered.map((node) => node.jsx).join('\n');
@@ -234,7 +271,7 @@ export const convertTreeToReactNativeCode = (
         '// Render this inside <SafeAreaView> from react-native-safe-area-context',
         '// (or add paddingTop) so the content clears the status bar.',
         'import React from \'react\';',
-        'import { Image, Pressable, ScrollView, StyleSheet, Text, View } from \'react-native\';',
+        `import { Image, Pressable, ScrollView, StyleSheet, Text, ${context.usesTextInput ? 'TextInput, ' : ''}View } from 'react-native';`,
         '',
         `export default function ${toComponentName(screenName)}() {`,
         '    return (',

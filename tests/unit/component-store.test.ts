@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ComponentNode } from '@/editor/componentNodeTypes'
 import { useComponentNodeStore } from '@/editor/componentNodeStore'
+import { getFlexSizingContext, getSizeMode, sizeModeStyle } from '@/editor/flexSizing'
 
 const store = useComponentNodeStore
 
@@ -77,12 +78,13 @@ describe('canvas lifecycle', () => {
 })
 
 describe('addNode', () => {
-  it('assigns an id, selects the node and appends it', () => {
+  it('assigns an id and appends the node without opening its properties', () => {
+    store.setState({ componentTree: [text('existing')], selectedID: 'existing' })
     store.getState().addNode({ type: 'View', x: 0, y: 0, style: {}, children: [] })
     const state = store.getState()
-    expect(state.componentTree).toHaveLength(1)
-    expect(state.componentTree[0].id).toMatch(/^[a-z0-9]{7}$/)
-    expect(state.selectedID).toBe(state.componentTree[0].id)
+    expect(state.componentTree).toHaveLength(2)
+    expect(state.componentTree[1].id).toMatch(/^[a-z0-9]{7}$/)
+    expect(state.selectedID).toBeNull()
   })
 
   it('applies container defaults for View nodes', () => {
@@ -95,6 +97,28 @@ describe('addNode', () => {
     store.getState().addNode(template)
     store.getState().addNode(template)
     expect(store.getState().componentTree[0].style).not.toBe(store.getState().componentTree[1].style)
+  })
+})
+
+describe('component actions', () => {
+  it('moves the selected node among its siblings without changing its parent or selection', () => {
+    store.setState({ componentTree: [view('parent', [text('a'), text('b')]), text('outside')], selectedID: 'b' })
+    store.getState().moveNodeBy('b', -1)
+    const state = store.getState()
+    expect(state.componentTree[0].children?.map(({ id }) => id)).toEqual(['b', 'a'])
+    expect(state.selectedID).toBe('b')
+    store.getState().moveNodeBy('b', -1)
+    expect(store.getState()).toBe(state)
+  })
+
+  it('resizes a filled item in a row without changing its cross-axis sizing', () => {
+    const filled = { ...view('filled'), style: { flex: 1, alignSelf: 'stretch' as const } }
+    store.setState({ componentTree: [{ ...view('row', [filled]), style: { flexDirection: 'row-reverse' } }] })
+    const context = getFlexSizingContext(store.getState(), filled.id)
+    const fixed = { ...filled.style, ...sizeModeStyle('width', 'fixed', context, 155) }
+    expect(getSizeMode(fixed, 'width', context)).toBe('fixed')
+    expect(getSizeMode(fixed, 'height', context)).toBe('fill')
+    expect(fixed).toMatchObject({ width: 155, flex: 0, alignSelf: 'stretch' })
   })
 })
 
@@ -287,7 +311,7 @@ describe('reorderNodeAtPoint', () => {
     store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked })
     expect(store.getState().reorderNodeAtPoint('c', 10, 10)).toBe(true)
     expect(store.getState().componentTree.map((n) => n.id)).toEqual(['c', 'a', 'b'])
-    expect(store.getState().selectedID).toBe('c')
+    expect(store.getState().selectedID).toBeNull()
   })
 
   it('does nothing when the node stays in its own slot', () => {

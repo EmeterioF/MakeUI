@@ -1,251 +1,131 @@
-/**
- * componentRenderer.tsx
- *
- * Renders a single ComponentNode and its children recursively.
- *
- * Gesture handling is fully delegated to useGesture — this file only
- * cares about WHAT to render, not HOW gestures work.
- *
- * Structure per node:
- *
- *   <GestureDetector gesture={gesture}>   ← RNGH v2: handles tap + drag race
- *     <Animated.View animatedStyle={...}> ← Reanimated: smooth drag offset
- *       <NativeView ref={layoutRef}>      ← measures bounds, applies styles
- *         {children}
- *       </NativeView>
- *     </Animated.View>
- *   </GestureDetector>
- */
-
-import { readScrollFlag } from '@/editor/componentNodeTypes';
-import React, { memo } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import React, { memo, useMemo } from 'react';
 import { GestureDetector } from 'react-native-gesture-handler';
+import { Image, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { colors } from '@/constants/theme';
+import { useComponentNodeStore } from '@/editor/componentNodeStore';
+import { getTextInputStyles, readScrollFlag, type ComponentNode } from '@/editor/componentNodeTypes';
+import { GestureAncestorContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
 import { getNodeStyle } from '@/renderer/nodeStyles';
-import { ComponentNode, useComponentNodeStore } from '@/editor/componentNodeStore';
+import { ResizeHandle } from '@/renderer/ResizeHandle';
+import { TextInputNode } from '@/renderer/TextInputNode';
 import { useGesture } from '@/renderer/useGesture';
 
 type Props = {
     node: ComponentNode;
-    /**
-     * When false, renders the node without gestures, selection visuals,
-     * or layout reporting. Used for previews (e.g. AI suggestions) so a
-     * preview can never select, drag, or corrupt the bounds of live
-     * editor nodes that share the same ids.
-     */
     interactive?: boolean;
+    previewInputs?: boolean;
 };
 
-function ComponentRendererBase({ node, interactive = true }: Props) {
-    return interactive ? <InteractiveNode node={node} /> : <PassiveNode node={node} />;
-}
-
-function InteractiveNode({ node }: { node: ComponentNode }) {
-    // Every node goes through the same wrapper pipeline:
-    // GestureDetector catches taps/long-press drags,
-    // Animated.View applies temporary drag movement,
-    // and the inner native view reports its real screen bounds.
-
-    // ── Selection / hover state from store ───────────────────────────────────
-    const selectedID     = useComponentNodeStore(s => s.selectedID);
-    const hoveredParentID = useComponentNodeStore(s => s.hoveredParentID);
-
-    const isSelected   = selectedID === node.id;
-    const isDropTarget = (node.type === 'View' || node.type === 'ScrollView') && hoveredParentID === node.id;
-
-    // ── Styles ───────────────────────────────────────────────────────────────
-    const s = getNodeStyle(node, isSelected, isDropTarget);
-
-    // ── Gesture + animation (all logic lives in this hook) ───────────────────
-    const { gesture, animatedStyle, layoutRef, reportLayout } = useGesture(node);
-
-    // ── Render ───────────────────────────────────────────────────────────────
-    //
-    // Pattern: GestureDetector → Animated.View (drag offset) → native view (layout)
-    //
-    // The Animated.View wrapper must be separate from the native view that
-    // receives the ref, because Reanimated's animated styles and ref forwarding
-    // don't mix cleanly on all RN versions.
-
-    switch (node.type) {
-        case 'View':
-            return (
-                <GestureDetector gesture={gesture}>
-                    <Animated.View style={[...s.view, animatedStyle]}>
-                        <View ref={layoutRef} onLayout={reportLayout} style={s.viewChildren}>
-                            {node.children?.map(child => (
-                                <ComponentRenderer key={child.id} node={child} />
-                            ))}
-                        </View>
-                    </Animated.View>
-                </GestureDetector>
-            );
-
-        case 'ScrollView':
-            return (
-                <GestureDetector key={node.id} gesture={gesture}>
-                    <Animated.View style={[...s.view, animatedStyle]}>
-                        <ScrollView
-                            ref={layoutRef}
-                            onLayout={reportLayout}
-                            style={s.scrollView}
-                            contentContainerStyle={s.scrollViewContent}
-                            nestedScrollEnabled={readScrollFlag(node.style.nestedScrollEnabled)}
-                            horizontal={readScrollFlag(node.style.horizontal)}
-                            showsVerticalScrollIndicator={readScrollFlag(node.style.showsVerticalScrollIndicator)}
-                            showsHorizontalScrollIndicator={readScrollFlag(node.style.showsHorizontalScrollIndicator)}
-                            bounces={readScrollFlag(node.style.bounces)}
-                        >
-                            {node.children?.map((child) => (
-                                <ComponentRenderer key={child.id} node={child} />
-                            ))}
-                        </ScrollView>
-                    </Animated.View>
-                </GestureDetector>
-            );
-
-        case 'Text':
-            return (
-                <GestureDetector gesture={gesture}>
-                    {/* Animated.View wraps the Text so the drag offset applies */}
-                    <Animated.View style={animatedStyle}>
-                        <Text ref={layoutRef} onLayout={reportLayout} style={s.text}>
-                            {node.content}
-                        </Text>
-                    </Animated.View>
-                </GestureDetector>
-            );
-
-        case 'Button':
-            return (
-                <GestureDetector gesture={gesture}>
-                    <Animated.View style={[...s.button, animatedStyle]}>
-                        <View ref={layoutRef} onLayout={reportLayout}
-                              style={{ flex: 1, justifyContent: 'center', alignItems: 'stretch' }}>
-                            <Text style={s.buttonLabel}>{node.content}</Text>
-                        </View>
-                    </Animated.View>
-                </GestureDetector>
-            );
-
-        case 'Image':
-            return (
-                <GestureDetector gesture={gesture}>
-                    <Animated.View style={[...s.image, animatedStyle]}>
-                        <View ref={layoutRef} onLayout={reportLayout} style={{ flex: 1 }}>
-                            {node.content ? (
-                                <View pointerEvents="none" style={s.imageFill}>
-                                    <Image source={{ uri: node.content }} style={s.imageFill} resizeMode={s.imageResizeMode} />
-                                </View>
-                            ) : (
-                                <View pointerEvents="none" style={s.imagePlaceholder}>
-                                    <Text style={s.imagePlaceholderIcon}>IMG</Text>
-                                </View>
-                            )}
-                        </View>
-                    </Animated.View>
-                </GestureDetector>
-            );
-    }
+function ComponentRendererBase({ node, interactive = true, previewInputs = false }: Props) {
+    return interactive
+        ? <InteractiveNode node={node} />
+        : <View style={getOuterStyle(node)}><NodeContent node={node} interactive={false} previewInputs={previewInputs} /></View>;
 }
 
 const ComponentRenderer = memo(ComponentRendererBase);
 export default ComponentRenderer;
 
-/**
- * PassiveNode mirrors the visual output of ComponentRendererBase with
- * plain views: no GestureDetector, no drag state, no layout reporting,
- * no selection ring. It applies the exact same styles as the interactive
- * renderer (no preview-only overrides), so AI previews lay out identically
- * to the live canvas — including flex stretching of top-level nodes.
- * Recurses into itself so whole subtrees stay passive.
- */
-function PassiveNode({ node }: { node: ComponentNode }) {
-    const s = getNodeStyle(node, false, false);
+function InteractiveNode({ node }: { node: ComponentNode }) {
+    const selected = useComponentNodeStore((state) => state.selectedID === node.id);
+    const dropTarget = useComponentNodeStore((state) => state.hoveredParentID === node.id);
+    const { gesture, refs, animatedStyle, layoutRef, reportLayout, dimensions } = useGesture(node);
+    const ancestors = useGestureAncestorRefs();
+    const childAncestors = useMemo(() => [...ancestors, ...refs], [ancestors, refs]);
 
+    return (
+        <GestureDetector gesture={gesture}>
+            <Animated.View
+                ref={layoutRef}
+                collapsable={false}
+                onLayout={reportLayout}
+                style={[getOuterStyle(node), animatedStyle]}
+            >
+                <GestureAncestorContext.Provider value={childAncestors}>
+                    <NodeContent node={node} interactive previewInputs={false} />
+                    {(selected || dropTarget) && (
+                        <View pointerEvents="none" style={[styles.outline, dropTarget && styles.dropOutline]} />
+                    )}
+                    {selected && <ResizeHandle id={node.id} dimensions={dimensions} />}
+                </GestureAncestorContext.Provider>
+            </Animated.View>
+        </GestureDetector>
+    );
+}
+
+function getOuterStyle(node: ComponentNode) {
+    const s = getNodeStyle(node);
     switch (node.type) {
         case 'View':
-            return (
-                <View style={s.view}>
-                    <View style={s.viewChildren}>
-                        {node.children?.map((child) => (
-                            <PassiveNode key={child.id} node={child} />
-                        ))}
-                    </View>
-                </View>
-            );
-
         case 'ScrollView':
-            return (
-                <View style={s.view}>
-                    <ScrollView
-                        style={s.scrollView}
-                        contentContainerStyle={s.scrollViewContent}
-                        nestedScrollEnabled={readScrollFlag(node.style.nestedScrollEnabled)}
-                        horizontal={readScrollFlag(node.style.horizontal)}
-                        showsVerticalScrollIndicator={readScrollFlag(node.style.showsVerticalScrollIndicator)}
-                        showsHorizontalScrollIndicator={readScrollFlag(node.style.showsHorizontalScrollIndicator)}
-                        bounces={readScrollFlag(node.style.bounces)}
-                    >
-                        {node.children?.map((child) => (
-                            <PassiveNode key={child.id} node={child} />
-                        ))}
-                    </ScrollView>
-                </View>
-            );
-
-        case 'Text':
-            return (
-                <View>
-                    <Text style={s.text}>{node.content}</Text>
-                </View>
-            );
-
-        case 'Button':
-            return (
-                <View style={s.button}>
-                    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'stretch' }}>
-                        <Text style={s.buttonLabel}>{node.content}</Text>
-                    </View>
-                </View>
-            );
-
+            return s.view;
         case 'Image':
-            return (
-                <View style={s.image}>
-                    <View style={{ flex: 1 }}>
-                        {node.content ? (
-                            <View pointerEvents="none" style={s.imageFill}>
-                                <Image source={{ uri: node.content }} style={s.imageFill} resizeMode={s.imageResizeMode} />
-                            </View>
-                        ) : (
-                            <View pointerEvents="none" style={s.imagePlaceholder}>
-                                <Text style={s.imagePlaceholderIcon}>IMG</Text>
-                            </View>
-                        )}
-                    </View>
-                </View>
-            );
+            return s.image;
+        case 'Button':
+            return s.button;
+        case 'Text':
+            return s.box;
+        case 'TextInput':
+            return getTextInputStyles(node.style).box as ViewStyle;
     }
 }
 
+function NodeContent({ node, interactive, previewInputs }: Required<Props>) {
+    const s = getNodeStyle(node);
+    switch (node.type) {
+        case 'View':
+            return (
+                <View style={s.viewChildren}>
+                    {node.children?.map((child) => (
+                        <ComponentRenderer key={child.id} node={child} interactive={interactive} previewInputs={previewInputs} />
+                    ))}
+                </View>
+            );
+        case 'ScrollView':
+            return (
+                <ScrollView
+                    style={styles.scroll}
+                    contentContainerStyle={s.scrollViewContent}
+                    nestedScrollEnabled={readScrollFlag(node.style.nestedScrollEnabled)}
+                    horizontal={readScrollFlag(node.style.horizontal)}
+                    showsVerticalScrollIndicator={readScrollFlag(node.style.showsVerticalScrollIndicator)}
+                    showsHorizontalScrollIndicator={readScrollFlag(node.style.showsHorizontalScrollIndicator)}
+                    bounces={readScrollFlag(node.style.bounces)}
+                >
+                    {node.children?.map((child) => (
+                        <ComponentRenderer key={child.id} node={child} interactive={interactive} previewInputs={previewInputs} />
+                    ))}
+                </ScrollView>
+            );
+        case 'Text':
+            return <Text style={s.text}>{node.content}</Text>;
+        case 'Button':
+            return <Text style={s.buttonLabel}>{node.content}</Text>;
+        case 'Image':
+            return node.content ? (
+                <Image source={{ uri: node.content }} style={s.imageFill} resizeMode={s.imageResizeMode} />
+            ) : (
+                <View style={s.imagePlaceholder}>
+                    <Text style={s.imagePlaceholderIcon}>IMG</Text>
+                </View>
+            );
+        case 'TextInput':
+            return <TextInputNode node={node} editable={previewInputs} />;
+    }
+}
 
-/* TLDR;
-*   when the component first renders it will trigger the onLayout property and do the reportLayout function
-*   reportLayout() = this saves the x and y as well as width and height of the component to the layoutBounds
-*
-*   layoutBounds is an array of objects in which all of the components coordinates are mapped. this is done to be
-*   used when detecting the most suitable parent when dragging a component
-*
-*   next thing that will happen is when a user triggers an gesture event. the gesture logic will be used
-*   by the gesture detector to receive gesture and on what to do on that gesture. you can the logic on
-*   use useGesture.ts
-*   <GestureDetector gesture={gesture}>
-*
-*   drag-and-drop data flow:
-*   1. reportLayout stores absolute bounds for each node in the zustand store
-*   2. useGesture.ts updates drag translation and calls previewDropTarget(...)
-*   3. previewDropTarget(...) checks layoutBounds to find the deepest valid View
-*   4. dropNodeIntoParent(...) removes the node from the old branch and appends it to the new parent
-* */
+const styles = StyleSheet.create({
+    outline: {
+        ...StyleSheet.absoluteFillObject,
+        borderWidth: 2,
+        borderStyle: 'dashed',
+        borderColor: colors.text,
+        outlineColor: '#FFFFFF',
+        outlineWidth: 1,
+    },
+    dropOutline: {
+        borderStyle: 'solid',
+        backgroundColor: 'rgba(130, 150, 255, 0.14)',
+    },
+    scroll: { flexGrow: 1, flexShrink: 1 },
+});

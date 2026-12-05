@@ -8,6 +8,8 @@ export type IconName = ComponentProps<typeof Ionicons>['name'];
 const PROPERTY_ICONS: Record<string, IconName> = {
     width: 'swap-horizontal-outline',
     height: 'swap-vertical-outline',
+    widthMode: 'swap-horizontal-outline',
+    heightMode: 'swap-vertical-outline',
     minWidth: 'resize-outline',
     maxWidth: 'resize-outline',
     minHeight: 'resize-outline',
@@ -27,6 +29,10 @@ const PROPERTY_ICONS: Record<string, IconName> = {
     borderColor: 'color-palette-outline',
     backgroundColor: 'color-fill-outline',
     content: 'create-outline',
+    inputKind: 'keypad-outline',
+    placeholder: 'chatbox-ellipses-outline',
+    required: 'alert-circle-outline',
+    disabled: 'ban-outline',
     fontSize: 'text-outline',
     fontWeight: 'reader-outline',
     color: 'color-palette-outline',
@@ -47,6 +53,7 @@ const COMPONENT_ICONS: Record<ComponentType, IconName> = {
     Button: 'hand-left-outline',
     Image: 'image-outline',
     ScrollView: 'reorder-four-outline',
+    TextInput: 'create-outline',
 };
 
 export const componentIcon = (type: ComponentType): IconName => COMPONENT_ICONS[type];
