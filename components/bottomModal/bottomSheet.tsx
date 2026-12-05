@@ -21,16 +21,17 @@ type Panel = 'canvasSettings' | 'more' | null;
 
 // Editor chrome: floating toolbar plus on-demand floating panels. No drawers.
 // The properties panel shows whenever a component is selected.
-export default function BottomSheet({ onOpenTutorial, onPreview, fileActions }: {
+export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, resizeTarget, onResizeTargetChange }: {
     onOpenTutorial: () => void;
     onPreview: () => void;
     fileActions: ReturnType<typeof useEditorFileActions>;
+    resizeTarget: string | null;
+    onResizeTargetChange: (id: string | null) => void;
 }) {
     const [panel, setPanel] = useState<Panel>(null);
     const [addMenuOpen, setAddMenuOpen] = useState(false);
     const [choosingInput, setChoosingInput] = useState(false);
     const [propertiesExpanded, setPropertiesExpanded] = useState(false);
-    const [resizingID, setResizingID] = useState<string | null>(null);
 
     const selectedID = useComponentNodeStore((s) => s.selectedID);
     const selectNode = useComponentNodeStore((s) => s.selectNode);
@@ -42,12 +43,12 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions }: 
     // Selecting a component hands the space to its properties panel.
     useEffect(() => {
         setPropertiesExpanded(false);
-        setResizingID(null);
+        onResizeTargetChange(null);
         if (selectedID) {
             setPanel(null);
             setAddMenuOpen(false);
         }
-    }, [selectedID]);
+    }, [selectedID, onResizeTargetChange]);
 
     const closeAll = () => {
         setPanel(null);
@@ -89,11 +90,11 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions }: 
         { label: 'AI', icon: 'sparkles-outline' as const, onPress: () => { closeAll(); void useAiSuggestionStore.getState().fetchSuggestions(); }, disabled: aiLoading || fileActions.isSaving },
     ];
 
-    if (selectedID !== null && resizingID === selectedID) {
+    if (resizeTarget !== null) {
         return (
             <View style={[styles.resizeBar, floating]}>
                 <Text style={styles.resizeHint}>Drag the corner handle to resize</Text>
-                <PressableScale accessibilityRole="button" onPress={() => setResizingID(null)} style={styles.done}>
+                <PressableScale accessibilityRole="button" onPress={() => onResizeTargetChange(null)} style={styles.done}>
                     <Text style={styles.doneLabel}>Done</Text>
                 </PressableScale>
             </View>
@@ -123,7 +124,7 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions }: 
                             deleteNode(selectedID);
                         }}
                         onDuplicate={() => duplicateNode(selectedID)}
-                        onResize={() => { setPropertiesExpanded(false); setResizingID(selectedID); }}
+                        onResize={() => { setPropertiesExpanded(false); onResizeTargetChange(selectedID); }}
                         onExpandChange={setPropertiesExpanded}
                     />
                 </EditorPanel>

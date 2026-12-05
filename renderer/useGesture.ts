@@ -9,7 +9,7 @@ import { useGestureAncestorRefs } from '@/renderer/gestureContext';
 
 const LONG_PRESS_TIME = 200;
 
-export function useGesture(node: ComponentNode) {
+export function useGesture(node: ComponentNode, moveEnabled: boolean) {
     const ancestors = useGestureAncestorRefs();
     const tapRef = useRef<GestureType>(undefined);
     const panRef = useRef<GestureType>(undefined);
@@ -44,7 +44,7 @@ export function useGesture(node: ComponentNode) {
                 if (success) useComponentNodeStore.getState().selectNode(node.id);
             });
 
-        const pan = Gesture.Pan().withRef(panRef).runOnJS(true).maxPointers(1)
+        const pan = Gesture.Pan().withRef(panRef).enabled(moveEnabled).runOnJS(true).maxPointers(1)
             .activateAfterLongPress(LONG_PRESS_TIME).blocksExternalGesture(...ancestors)
             .onBegin(() => { cancelled.current = false; })
             .onTouchesDown((event) => {
@@ -82,7 +82,7 @@ export function useGesture(node: ComponentNode) {
             });
 
         return Gesture.Exclusive(pan, tap);
-    }, [ancestors, node.id, translateX, translateY]);
+    }, [ancestors, moveEnabled, node.id, translateX, translateY]);
 
     const animatedStyle = useAnimatedStyle(() => ({
         transform: [{ translateX: translateX.get() }, { translateY: translateY.get() }],

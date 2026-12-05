@@ -18,16 +18,20 @@ import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAsse
 import { colors } from '@/constants/theme';
 import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
 import { ScreenPreviewModal } from '@/components/editor/ScreenPreviewModal';
+import { ResizeTargetContext } from '@/renderer/gestureContext';
 
 export default function EditorScreen() {
     const componentTree = useComponentNodeStore((s) => s.componentTree);
     const canvasConfig = useComponentNodeStore((s) => s.canvasConfig);
+    const selectedID = useComponentNodeStore((s) => s.selectedID);
     const selectNode = useComponentNodeStore((s) => s.selectNode);
     const { aiLoading, aiError, showAiPreview, undoAvailable, undoApply, dismissUndo } = useAiSuggestionStore();
     const { visible: tutorialVisible, showTutorial, dismissTutorial } = useTutorial();
 
     const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
     const [previewOpen, setPreviewOpen] = useState(false);
+    const [resizeTarget, setResizeTarget] = useState<string | null>(null);
+    const activeResizeTarget = resizeTarget === selectedID ? resizeTarget : null;
     const measureCanvas = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
         setCanvasSize((current) => current.width === width && current.height === height ? current : { width, height });
     };
@@ -45,13 +49,16 @@ export default function EditorScreen() {
     return (
         <GestureHandlerRootView style={styles.container}>
             <BottomSheetModalProvider>
-                <View onLayout={measureCanvas} style={styles.canvas}>
-                    <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => selectNode(null)} />
-                    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, canvasConfig.style]}>
-                        {componentTree.map((node) => <ComponentRenderer key={node.id} node={node} />)}
+                <ResizeTargetContext.Provider value={activeResizeTarget}>
+                    <View onLayout={measureCanvas} style={styles.canvas}>
+                        <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => selectNode(null)} />
+                        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, canvasConfig.style]}>
+                            {componentTree.map((node) => <ComponentRenderer key={node.id} node={node} />)}
+                        </View>
                     </View>
-                </View>
-                <BottomSheet onOpenTutorial={showTutorial} onPreview={() => setPreviewOpen(true)} fileActions={fileActions} />
+                </ResizeTargetContext.Provider>
+                <BottomSheet onOpenTutorial={showTutorial} onPreview={() => setPreviewOpen(true)} fileActions={fileActions}
+                    resizeTarget={activeResizeTarget} onResizeTargetChange={setResizeTarget} />
                 {previewOpen && <ScreenPreviewModal tree={componentTree} canvas={canvasConfig} onClose={() => setPreviewOpen(false)} />}
                 <AiPreviewOverlay canvasSize={canvasSize} />
                 <AiLoadingIndicator visible={aiLoading && !showAiPreview} />

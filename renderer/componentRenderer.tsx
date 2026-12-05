@@ -1,11 +1,11 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useContext, useEffect, useMemo, useState } from 'react';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { Image, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors } from '@/constants/theme';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { getTextInputStyles, isChoiceInput, readScrollFlag, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
-import { GestureAncestorContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
+import { GestureAncestorContext, ResizeTargetContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
 import { getNodeStyle } from '@/renderer/nodeStyles';
 import { ResizeHandle } from '@/renderer/ResizeHandle';
 import { TextInputNode } from '@/renderer/TextInputNode';
@@ -30,10 +30,15 @@ export default ComponentRenderer;
 function InteractiveNode({ node }: { node: ComponentNode }) {
     const selected = useComponentNodeStore((state) => state.selectedID === node.id);
     const dropTarget = useComponentNodeStore((state) => state.hoveredParentID === node.id);
-    const { gesture, refs, animatedStyle, layoutRef, reportLayout, dimensions } = useGesture(node);
+    const resizeTarget = useContext(ResizeTargetContext);
+    const isResizing = resizeTarget === node.id;
+    const { gesture, refs, animatedStyle, layoutRef, reportLayout, dimensions } = useGesture(node, resizeTarget === null);
     const ancestors = useGestureAncestorRefs();
     const childAncestors = useMemo(() => [...ancestors, ...refs], [ancestors, refs]);
     const [draftSize, setDraftSize] = useState<ComponentStyle | null>(null);
+    useEffect(() => {
+        if (!isResizing) setDraftSize(null);
+    }, [isResizing]);
 
     return (
         <GestureDetector gesture={gesture}>
@@ -41,14 +46,14 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
                 ref={layoutRef}
                 collapsable={false}
                 onLayout={reportLayout}
-                style={[getOuterStyle(selected && draftSize ? { ...node, style: { ...node.style, ...draftSize } } : node), animatedStyle]}
+                style={[getOuterStyle(isResizing && draftSize ? { ...node, style: { ...node.style, ...draftSize } } : node), animatedStyle]}
             >
                 <GestureAncestorContext.Provider value={childAncestors}>
                     <NodeContent node={node} interactive previewInputs={false} />
                     {(selected || dropTarget) && (
                         <View pointerEvents="none" style={[styles.outline, dropTarget && styles.dropOutline]} />
                     )}
-                    {selected && <ResizeHandle id={node.id} dimensions={dimensions} onResize={setDraftSize} />}
+                    {isResizing && <ResizeHandle id={node.id} dimensions={dimensions} onResize={setDraftSize} />}
                 </GestureAncestorContext.Provider>
             </Animated.View>
         </GestureDetector>
