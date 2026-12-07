@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { type View } from 'react-native';
 import { Gesture, type GestureType } from 'react-native-gesture-handler';
 import { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { useCanvasView } from '@/editor/canvasView';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import type { ComponentNode } from '@/editor/componentNodeTypes';
 import { useGestureAncestorRefs } from '@/renderer/gestureContext';
@@ -16,6 +17,7 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
     const refs = useMemo(() => [tapRef, panRef], []);
     const layoutRef = useRef<View>(null);
     const frameOffset = useRef({ x: 0, y: 0 });
+    const zoom = useRef(1);
     const dropTarget = useRef<string | null>(null);
     const cancelled = useRef(false);
     const translateX = useSharedValue(0);
@@ -27,6 +29,9 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
             useComponentNodeStore.getState().updateNodeLayout(node.id, { x, y, width, height });
         });
     }, [node.id]);
+
+    // Zooming moves the node on screen without a layout event, so measure again once the zoom settles.
+    useEffect(() => useCanvasView.subscribe(() => { requestAnimationFrame(measure); }), [measure]);
 
     const gesture = useMemo(() => {
         const tap = Gesture.Tap().withRef(tapRef).runOnJS(true).maxDuration(LONG_PRESS_TIME - 25)
@@ -45,16 +50,18 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
                 if (event.numberOfTouches > 1) cancelled.current = true;
             })
             .onStart((event) => {
+                // event.x is in the node's unscaled space, so it is multiplied by the zoom to land on screen.
+                zoom.current = useCanvasView.getState().zoom;
                 const bounds = useComponentNodeStore.getState().layoutBounds[node.id];
                 frameOffset.current = bounds
-                    ? { x: event.absoluteX - (bounds.x + event.x), y: event.absoluteY - (bounds.y + event.y) }
+                    ? { x: event.absoluteX - (bounds.x + event.x * zoom.current), y: event.absoluteY - (bounds.y + event.y * zoom.current) }
                     : { x: 0, y: 0 };
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
             })
             .onUpdate((event) => {
                 if (cancelled.current) return;
-                translateX.set(event.translationX);
-                translateY.set(event.translationY);
+                translateX.set(event.translationX / zoom.current);
+                translateY.set(event.translationY / zoom.current);
                 dropTarget.current = useComponentNodeStore.getState().previewDropTarget(
                     node.id, event.absoluteX - frameOffset.current.x, event.absoluteY - frameOffset.current.y,
                 );
