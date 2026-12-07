@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { type View } from 'react-native';
-import { Gesture, type GestureType } from 'react-native-gesture-handler';
+import { Gesture, type GestureType, type PanGesture } from 'react-native-gesture-handler';
 import { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { useCanvasView } from '@/editor/canvasView';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import type { ComponentNode } from '@/editor/componentNodeTypes';
 import { useGestureAncestorRefs } from '@/renderer/gestureContext';
+import { MOVE_HANDLE_INSET } from '@/renderer/MoveHandle';
 
 const LONG_PRESS_TIME = 200;
 
@@ -17,7 +17,6 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
     const refs = useMemo(() => [tapRef, panRef], []);
     const layoutRef = useRef<View>(null);
     const frameOffset = useRef({ x: 0, y: 0 });
-    const zoom = useRef(1);
     const dropTarget = useRef<string | null>(null);
     const cancelled = useRef(false);
     const translateX = useSharedValue(0);
@@ -30,10 +29,7 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
         });
     }, [node.id]);
 
-    // Zooming moves the node on screen without a layout event, so measure again once the zoom settles.
-    useEffect(() => useCanvasView.subscribe(() => { requestAnimationFrame(measure); }), [measure]);
-
-    const gesture = useMemo(() => {
+    const gestures = useMemo(() => {
         const tap = Gesture.Tap().withRef(tapRef).runOnJS(true).maxDuration(LONG_PRESS_TIME - 25)
             .blocksExternalGesture(...ancestors)
             .onTouchesDown((event, manager) => {
@@ -43,28 +39,30 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
                 if (success) useComponentNodeStore.getState().selectNode(node.id);
             });
 
-        const pan = Gesture.Pan().withRef(panRef).enabled(moveEnabled).runOnJS(true).maxPointers(1)
-            .activateAfterLongPress(LONG_PRESS_TIME).blocksExternalGesture(...ancestors)
+        // Moving a node. `grab` is where the finger landed relative to the node's own origin (the grip sits outside it).
+        const move = (pan: PanGesture, grab: { x: number; y: number }) => pan
+            .runOnJS(true)
+            .maxPointers(1)
             .onBegin(() => { cancelled.current = false; })
             .onTouchesDown((event) => {
                 if (event.numberOfTouches > 1) cancelled.current = true;
             })
             .onStart((event) => {
-                // event.x is in the node's unscaled space, so it is multiplied by the zoom to land on screen.
-                zoom.current = useCanvasView.getState().zoom;
                 const bounds = useComponentNodeStore.getState().layoutBounds[node.id];
                 frameOffset.current = bounds
-                    ? { x: event.absoluteX - (bounds.x + event.x * zoom.current), y: event.absoluteY - (bounds.y + event.y * zoom.current) }
+                    ? { x: event.absoluteX - (bounds.x + event.x + grab.x), y: event.absoluteY - (bounds.y + event.y + grab.y) }
                     : { x: 0, y: 0 };
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
             })
             .onUpdate((event) => {
                 if (cancelled.current) return;
-                translateX.set(event.translationX / zoom.current);
-                translateY.set(event.translationY / zoom.current);
-                dropTarget.current = useComponentNodeStore.getState().previewDropTarget(
-                    node.id, event.absoluteX - frameOffset.current.x, event.absoluteY - frameOffset.current.y,
-                );
+                translateX.set(event.translationX);
+                translateY.set(event.translationY);
+                const pageX = event.absoluteX - frameOffset.current.x;
+                const pageY = event.absoluteY - frameOffset.current.y;
+                const store = useComponentNodeStore.getState();
+                dropTarget.current = store.previewDropTarget(node.id, pageX, pageY);
+                store.previewReorder(node.id, pageX, pageY);
             })
             .onEnd((event, success) => {
                 if (!success || cancelled.current) return;
@@ -76,18 +74,29 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
                 }
             })
             .onFinalize(() => {
-                if (dropTarget.current !== null) useComponentNodeStore.getState().clearDropTarget();
+                useComponentNodeStore.getState().clearDropTarget();
                 dropTarget.current = null;
                 translateX.set(withSpring(0, { duration: 320, dampingRatio: 0.85 }));
                 translateY.set(withSpring(0, { duration: 320, dampingRatio: 0.85 }));
             });
 
-        return Gesture.Exclusive(pan, tap);
-    }, [ancestors, moveEnabled, node.id, translateX, translateY]);
+        // Holding the node body for a moment starts a move.
+        const body = move(
+            Gesture.Pan().withRef(panRef).enabled(moveEnabled).activateAfterLongPress(LONG_PRESS_TIME).blocksExternalGesture(...ancestors),
+            { x: 0, y: 0 },
+        );
+        // The grip starts a move straight away, and it is a child of the node, so it also blocks the node's own tap and pan.
+        const grip = move(
+            Gesture.Pan().enabled(moveEnabled).blocksExternalGesture(...ancestors, ...refs),
+            { x: -MOVE_HANDLE_INSET, y: -MOVE_HANDLE_INSET },
+        );
+
+        return { gesture: Gesture.Exclusive(body, tap), grip };
+    }, [ancestors, moveEnabled, node.id, refs, translateX, translateY]);
 
     const animatedStyle = useAnimatedStyle(() => ({
         transform: [{ translateX: translateX.get() }, { translateY: translateY.get() }],
     }));
 
-    return { gesture, refs, animatedStyle, layoutRef, measure };
+    return { gesture: gestures.gesture, gripGesture: gestures.grip, refs, animatedStyle, layoutRef, measure };
 }

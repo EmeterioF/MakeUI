@@ -1,18 +1,19 @@
 import React, { memo, useContext, useEffect, useMemo, useState } from 'react';
-import { GestureDetector, ScrollView } from 'react-native-gesture-handler';
-import { Image, StyleSheet, Text, View, type LayoutChangeEvent, type TextStyle, type ViewStyle } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
+import { Image, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type TextStyle, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors } from '@/constants/theme';
 import { useColorPreviewStore, type ColorPreview } from '@/editor/colorPreviewStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { getTextInputStyles, isChoiceInput, readScrollFlag, type ComponentNode } from '@/editor/componentNodeTypes';
-import { CanvasPinchContext, FlexParentContext, GestureAncestorContext, ResizeTargetContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
+import { FlexParentContext, GestureAncestorContext, ResizeTargetContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
 import { childMainAxis, innerFlexSpace, resolvePreferredSize } from '@/editor/flexSizing';
 import { useResizeDraft } from '@/editor/resizeDraft';
 import { getNodeStyle } from '@/renderer/nodeStyles';
 import { TextInputNode } from '@/renderer/TextInputNode';
 import { ChoiceInputNode } from '@/renderer/ChoiceInputNode';
 import { useGesture } from '@/renderer/useGesture';
+import { MoveHandle } from '@/renderer/MoveHandle';
 import { usePreviewColor } from '@/renderer/usePreviewColor';
 
 type Props = {
@@ -46,7 +47,7 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
     const resizeTarget = useContext(ResizeTargetContext);
     const isResizing = resizeTarget === node.id;
     const parent = useContext(FlexParentContext);
-    const { gesture, refs, animatedStyle, layoutRef, measure } = useGesture(node, resizeTarget === null);
+    const { gesture, gripGesture, refs, animatedStyle, layoutRef, measure } = useGesture(node, resizeTarget === null);
     const ancestors = useGestureAncestorRefs();
     const childAncestors = useMemo(() => [...ancestors, ...refs], [ancestors, refs]);
     const draftSize = useResizeDraft((state) => isResizing && state.draft?.id === node.id ? state.draft.style : null);
@@ -70,6 +71,7 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
             >
                 <GestureAncestorContext.Provider value={childAncestors}>
                     <NodeContent node={node} interactive previewInputs={false} colorPreview={colorPreview} />
+                    {selected && resizeTarget === null && <MoveHandle gesture={gripGesture} />}
                     {(selected || dropTarget) && (
                         <View pointerEvents="none" style={[styles.outline, dropTarget && styles.dropOutline]} />
                     )}
@@ -98,7 +100,6 @@ function getOuterStyle(node: ComponentNode) {
 
 function NodeContent({ node, interactive, previewInputs, colorPreview }: Required<Props>) {
     const s = getNodeStyle(node);
-    const pinch = useContext(CanvasPinchContext);
     const [containerSize, setContainerSize] = useState<{ width: number; height: number }>();
     const childLayout = useMemo(() => ({ mainAxis: childMainAxis(node), ...(containerSize && innerFlexSpace(containerSize, node.style)) }), [node, containerSize]);
     const measureContainer = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
@@ -126,7 +127,6 @@ function NodeContent({ node, interactive, previewInputs, colorPreview }: Require
                     showsVerticalScrollIndicator={readScrollFlag(node.style.showsVerticalScrollIndicator)}
                     showsHorizontalScrollIndicator={readScrollFlag(node.style.showsHorizontalScrollIndicator)}
                     bounces={readScrollFlag(node.style.bounces)}
-                    simultaneousHandlers={pinch ? [pinch] : undefined}
                 >
                     <FlexParentContext.Provider value={childLayout}>
                         {node.children?.map((child) => (

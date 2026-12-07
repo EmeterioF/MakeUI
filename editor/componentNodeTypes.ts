@@ -135,6 +135,8 @@ export interface CanvasState {
     componentTree: ComponentNode[];
     selectedID: string | null;
     hoveredParentID: string | null;
+    // On-screen bar showing where a dragged node will land among its siblings; null when no reorder would happen.
+    reorderPreview: Rect | null;
     // Absolute on-screen rectangles keyed by node id.
     // Drag preview uses these measurements to decide which View is under the finger.
     layoutBounds: Record<string, Rect>;
@@ -162,6 +164,8 @@ export interface CanvasState {
     updateNodeLayout: (id: string, rect: Rect) => void;
     // Returns the best candidate parent under the pointer during a drag.
     previewDropTarget: (id: string, pageX: number, pageY: number) => string | null;
+    // Shows where the node would land among its siblings at this point, or hides the bar.
+    previewReorder: (id: string, pageX: number, pageY: number) => void;
     clearDropTarget: () => void;
     // Moves an existing node into a different View parent.
     dropNodeIntoParent: (id: string, parentId: string, dx: number, dy: number) => boolean;

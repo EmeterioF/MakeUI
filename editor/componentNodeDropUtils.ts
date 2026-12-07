@@ -33,6 +33,37 @@ export const findDropIndex = (
     return index;
 };
 
+const LINE_THICKNESS = 3;
+
+// The bar drawn where a dragged node would land: between the siblings on either side of toIndex.
+// Siblings are the other nodes in their layout order, so toIndex counts into that list (as findDropIndex does).
+export const insertionLine = (
+    siblings: ComponentNode[],
+    layoutBounds: Record<string, Rect>,
+    movingId: string,
+    toIndex: number,
+    direction: FlowDirection
+): Rect | null => {
+    const horizontal = direction.startsWith('row');
+    const others = siblings
+        .filter((sibling) => sibling.id !== movingId && layoutBounds[sibling.id])
+        .map((sibling) => layoutBounds[sibling.id]);
+    if (others.length === 0) return null;
+
+    const start = (rect: Rect) => (horizontal ? rect.x : rect.y);
+    const end = (rect: Rect) => (horizontal ? rect.x + rect.width : rect.y + rect.height);
+    const prev = others[toIndex - 1];
+    const next = others[toIndex];
+    const at = prev && next ? (end(prev) + start(next)) / 2 : next ? start(next) : end(prev);
+    const crossStart = Math.min(...others.map((rect) => (horizontal ? rect.y : rect.x)));
+    const crossEnd = Math.max(...others.map((rect) => (horizontal ? rect.y + rect.height : rect.x + rect.width)));
+    const half = LINE_THICKNESS / 2;
+
+    return horizontal
+        ? { x: at - half, y: crossStart, width: LINE_THICKNESS, height: crossEnd - crossStart }
+        : { x: crossStart, y: at - half, width: crossEnd - crossStart, height: LINE_THICKNESS };
+};
+
 export const findViewTargetAtPoint = (
     nodes: ComponentNode[],
     layoutBounds: Record<string, Rect>,

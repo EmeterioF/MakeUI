@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { colors } from '@/constants/theme';
-import { useCanvasView } from '@/editor/canvasView';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import type { ComponentStyle, Rect } from '@/editor/componentNodeTypes';
 import { getFlexSizingContext, resizeHandlePosition, sizeModeStyle } from '@/editor/flexSizing';
@@ -35,10 +34,7 @@ export function ResizeHandle({ id, canvas }: { id: string; canvas: Rect }) {
     const resize = useMemo(() => Gesture.Pan().runOnJS(true).minDistance(RESIZE_THRESHOLD).maxPointers(1)
         .onStart(() => {
             const state = useComponentNodeStore.getState();
-            const bounds = state.layoutBounds[id];
-            // Screen points back to the design's own units, so the size and finger distance match the zoom.
-            const zoom = useCanvasView.getState().zoom;
-            start.current = bounds ? { width: bounds.width / zoom, height: bounds.height / zoom } : null;
+            start.current = state.layoutBounds[id] ?? null;
             context.current = getFlexSizingContext(state, id);
         })
         .onTouchesDown((event) => {
@@ -47,13 +43,9 @@ export function ResizeHandle({ id, canvas }: { id: string; canvas: Rect }) {
                 onResize(null);
             }
         })
-        .onUpdate(({ translationX, translationY }) => {
-            const zoom = useCanvasView.getState().zoom;
-            onResize(getDraft(translationX / zoom, translationY / zoom));
-        })
+        .onUpdate(({ translationX, translationY }) => onResize(getDraft(translationX, translationY)))
         .onEnd(({ translationX, translationY }, success) => {
-            const zoom = useCanvasView.getState().zoom;
-            const style = success && getDraft(translationX / zoom, translationY / zoom);
+            const style = success && getDraft(translationX, translationY);
             if (style) useComponentNodeStore.getState().editNode(id, { style });
         })
         .onFinalize(() => {

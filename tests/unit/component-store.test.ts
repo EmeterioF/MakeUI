@@ -334,6 +334,38 @@ describe('drag and drop', () => {
   })
 })
 
+describe('previewReorder', () => {
+  const stacked = {
+    a: { x: 0, y: 0, width: 300, height: 100 },
+    b: { x: 0, y: 100, width: 300, height: 100 },
+    c: { x: 0, y: 200, width: 300, height: 100 },
+  }
+
+  it('draws the bar above the first sibling when dragged to the top', () => {
+    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked })
+    store.getState().previewReorder('c', 10, 10)
+    expect(store.getState().reorderPreview).toEqual({ x: 0, y: -1.5, width: 300, height: 3 })
+  })
+
+  it('draws the bar between the two siblings it would sit between', () => {
+    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked })
+    store.getState().previewReorder('a', 10, 160)
+    expect(store.getState().reorderPreview).toEqual({ x: 0, y: 198.5, width: 300, height: 3 })
+  })
+
+  it('hides the bar when the node stays in its own slot', () => {
+    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked, reorderPreview: null })
+    store.getState().previewReorder('b', 10, 150)
+    expect(store.getState().reorderPreview).toBeNull()
+  })
+
+  it('hides the bar while the finger is over another container', () => {
+    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked, hoveredParentID: 'other' })
+    store.getState().previewReorder('c', 10, 10)
+    expect(store.getState().reorderPreview).toBeNull()
+  })
+})
+
 describe('reorderNodeAtPoint', () => {
   const stacked = {
     a: { x: 0, y: 0, width: 300, height: 100 },

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { findDropIndex, findViewTargetAtPoint, pointInRect, type FlowDirection } from '@/editor/componentNodeDropUtils';
+import { findDropIndex, findViewTargetAtPoint, insertionLine, pointInRect, type FlowDirection } from '@/editor/componentNodeDropUtils';
 import {
     appendChildToView,
     collectDescendantIds,
@@ -49,6 +49,30 @@ function cloneSubtree(node: ComponentNode): ComponentNode {
     };
 }
 
+// Where a drag at this point would put the node among its siblings. Null when the point is outside the node's container.
+const reorderTargetAtPoint = (
+    state: Pick<CanvasState, 'componentTree' | 'canvasConfig' | 'layoutBounds'>,
+    id: string,
+    pageX: number,
+    pageY: number,
+) => {
+    const { componentTree, canvasConfig, layoutBounds } = state;
+    const location = findParentAndIndex(componentTree, id);
+    if (!location) return null;
+    const { parentId, index, siblings } = location;
+
+    let direction: FlowDirection = canvasConfig.style.flexDirection;
+    if (parentId !== null) {
+        const parent = findNode(componentTree, parentId);
+        const bounds = layoutBounds[parentId];
+        if (!parent || !bounds || !pointInRect(pageX, pageY, bounds)) return null;
+        direction = parent.style.flexDirection ?? (readScrollFlag(parent.style.horizontal) ? 'row' : 'column');
+    }
+
+    const toIndex = findDropIndex(siblings, layoutBounds, id, pageX, pageY, direction);
+    return { parentId, index, siblings, direction, toIndex };
+};
+
 export const useComponentNodeStore = create<CanvasState>((set, get) => ({
     // === Active file state ===
     // The editor can point at either a saved database row or a new unsaved file.
@@ -63,6 +87,7 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
     selectedID: null,
     // Temporary "drop preview" highlight while dragging over a valid parent.
     hoveredParentID: null,
+    reorderPreview: null,
     // Measured screen rectangles per node, used to detect drag/drop targets.
     layoutBounds: {},
     // Canvas (root container) layout config.
@@ -274,9 +299,22 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         return targetId;
     },
 
+    // During drag: show where the node would land among its siblings. Hidden while the finger is over another
+    // container, because a drop there moves the node into that container instead.
+    previewReorder: (id, pageX, pageY) => {
+        const state = get();
+        const target = reorderTargetAtPoint(state, id, pageX, pageY);
+        const reorderPreview = target && target.toIndex !== target.index
+            && (state.hoveredParentID === null || state.hoveredParentID === target.parentId)
+            ? insertionLine(target.siblings, state.layoutBounds, id, target.toIndex, target.direction)
+            : null;
+        if (reorderPreview || state.reorderPreview) set({ reorderPreview });
+    },
+
     // Clear drag/drop highlight state.
     clearDropTarget: () => {
-        if (get().hoveredParentID !== null) set({ hoveredParentID: null });
+        const { hoveredParentID, reorderPreview } = get();
+        if (hoveredParentID !== null || reorderPreview !== null) set({ hoveredParentID: null, reorderPreview: null });
     },
 
     // Finalize drag-drop reparenting:
@@ -322,6 +360,7 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         set({
             componentTree: nextTree,
             hoveredParentID: null,
+            reorderPreview: null,
         });
         return true;
     },
@@ -329,31 +368,20 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
     // Drop inside the node's own container: change its order among its siblings.
     // Nested containers only react while the finger is still inside them, so a drag that ends elsewhere does nothing.
     reorderNodeAtPoint: (id, pageX, pageY) => {
-        const { componentTree, canvasConfig, layoutBounds } = get();
-        const location = findParentAndIndex(componentTree, id);
-        if (!location) return false;
-        const { parentId, index, siblings } = location;
+        const { componentTree } = get();
+        const target = reorderTargetAtPoint(get(), id, pageX, pageY);
+        if (!target || target.toIndex === target.index) return false;
 
-        let direction: FlowDirection = canvasConfig.style.flexDirection;
-        if (parentId !== null) {
-            const parent = findNode(componentTree, parentId);
-            const bounds = layoutBounds[parentId];
-            if (!parent || !bounds || !pointInRect(pageX, pageY, bounds)) return false;
-            direction = parent.style.flexDirection ?? (readScrollFlag(parent.style.horizontal) ? 'row' : 'column');
-        }
-
-        const toIndex = findDropIndex(siblings, layoutBounds, id, pageX, pageY, direction);
-        if (toIndex === index) return false;
-
-        const reordered = [...siblings];
-        const [moved] = reordered.splice(index, 1);
-        reordered.splice(toIndex, 0, moved);
+        const reordered = [...target.siblings];
+        const [moved] = reordered.splice(target.index, 1);
+        reordered.splice(target.toIndex, 0, moved);
 
         set({
-            componentTree: parentId === null
+            componentTree: target.parentId === null
                 ? reordered
-                : updateTreeById(componentTree, parentId, (parent) => ({ ...parent, children: reordered }))[0],
+                : updateTreeById(componentTree, target.parentId, (parent) => ({ ...parent, children: reordered }))[0],
             hoveredParentID: null,
+            reorderPreview: null,
         });
         return true;
     },
