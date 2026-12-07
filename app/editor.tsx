@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -59,6 +60,10 @@ export default function EditorScreen() {
     return (
         <GestureHandlerRootView style={styles.container}>
             <BottomSheetModalProvider>
+                {/* Own row above the canvas, so the buttons never cover or block the work area. */}
+                <SafeAreaView edges={['top']} style={styles.topBar}>
+                    <UndoRedoButtons />
+                </SafeAreaView>
                 <ResizeTargetContext.Provider value={activeResizeTarget}>
                     <View ref={canvasRef} collapsable={false} onLayout={measureCanvas} style={styles.canvas}>
                         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => selectNode(null)} />
@@ -69,7 +74,6 @@ export default function EditorScreen() {
                         </View>
                         {activeResizeTarget && canvasBounds && <ResizeHandle key={activeResizeTarget} id={activeResizeTarget} canvas={canvasBounds} />}
                         {canvasBounds && <ReorderIndicator canvas={canvasBounds} />}
-                        <UndoRedoButtons />
                     </View>
                 </ResizeTargetContext.Provider>
                 <BottomSheet onOpenTutorial={showTutorial} onPreview={() => setPreviewOpen(true)} fileActions={fileActions}
@@ -88,6 +92,9 @@ export default function EditorScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: colors.bg,
+    },
+    topBar: {
         backgroundColor: colors.bg,
     },
     canvas: {
