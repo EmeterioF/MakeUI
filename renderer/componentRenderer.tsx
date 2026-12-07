@@ -1,12 +1,12 @@
 import React, { memo, useContext, useEffect, useMemo, useState } from 'react';
-import { GestureDetector } from 'react-native-gesture-handler';
-import { Image, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type TextStyle, type ViewStyle } from 'react-native';
+import { GestureDetector, ScrollView } from 'react-native-gesture-handler';
+import { Image, StyleSheet, Text, View, type LayoutChangeEvent, type TextStyle, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { colors } from '@/constants/theme';
 import { useColorPreviewStore, type ColorPreview } from '@/editor/colorPreviewStore';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import { getTextInputStyles, isChoiceInput, readScrollFlag, type ComponentNode } from '@/editor/componentNodeTypes';
-import { FlexParentContext, GestureAncestorContext, ResizeTargetContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
+import { CanvasPinchContext, FlexParentContext, GestureAncestorContext, ResizeTargetContext, useGestureAncestorRefs } from '@/renderer/gestureContext';
 import { childMainAxis, innerFlexSpace, resolvePreferredSize } from '@/editor/flexSizing';
 import { useResizeDraft } from '@/editor/resizeDraft';
 import { getNodeStyle } from '@/renderer/nodeStyles';
@@ -98,6 +98,7 @@ function getOuterStyle(node: ComponentNode) {
 
 function NodeContent({ node, interactive, previewInputs, colorPreview }: Required<Props>) {
     const s = getNodeStyle(node);
+    const pinch = useContext(CanvasPinchContext);
     const [containerSize, setContainerSize] = useState<{ width: number; height: number }>();
     const childLayout = useMemo(() => ({ mainAxis: childMainAxis(node), ...(containerSize && innerFlexSpace(containerSize, node.style)) }), [node, containerSize]);
     const measureContainer = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
@@ -125,6 +126,7 @@ function NodeContent({ node, interactive, previewInputs, colorPreview }: Require
                     showsVerticalScrollIndicator={readScrollFlag(node.style.showsVerticalScrollIndicator)}
                     showsHorizontalScrollIndicator={readScrollFlag(node.style.showsHorizontalScrollIndicator)}
                     bounces={readScrollFlag(node.style.bounces)}
+                    simultaneousHandlers={pinch ? [pinch] : undefined}
                 >
                     <FlexParentContext.Provider value={childLayout}>
                         {node.children?.map((child) => (
