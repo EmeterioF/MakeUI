@@ -9,10 +9,11 @@ import { colors } from '@/constants/theme';
 type Props = {
     fileActions: ReturnType<typeof useEditorFileActions>;
     onOpenTutorial: () => void;
+    onPreview: () => void;
 };
 
-// File name, save status, and the two actions that used to sit in the drawer footer.
-export function EditorMorePanel({ fileActions, onOpenTutorial }: Props) {
+// File name, save status, and the actions that used to sit in the drawer footer, plus Preview.
+export function EditorMorePanel({ fileActions, onOpenTutorial, onPreview }: Props) {
     const currentFileName = useComponentNodeStore((s) => s.currentFileName);
     const setCurrentFileName = useComponentNodeStore((s) => s.setCurrentFileName);
     const { saveStatus, isSaving, saveAndGoHome } = fileActions;
@@ -56,6 +57,15 @@ export function EditorMorePanel({ fileActions, onOpenTutorial }: Props) {
                 >
                     <Ionicons name="help-circle-outline" size={22} color={colors.text} />
                     <Text style={styles.actionText}>Tutorial</Text>
+                </PressableScale>
+                <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel="Preview screen"
+                    style={styles.action}
+                    onPress={onPreview}
+                >
+                    <Ionicons name="play-outline" size={20} color={colors.text} />
+                    <Text style={styles.actionText}>Preview</Text>
                 </PressableScale>
             </View>
         </View>

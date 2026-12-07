@@ -12,6 +12,8 @@ export type ToolbarItem = {
     onPress: () => void;
     active?: boolean;
     disabled?: boolean;
+    // Icon-only item; the label stays as the accessibility name.
+    hideLabel?: boolean;
 };
 
 // Bottom height of the bar, so menus can sit just above it.
@@ -37,7 +39,7 @@ export function EditorToolbar({ items, onMore }: { items: ToolbarItem[]; onMore:
                     ]}
                 >
                     <Ionicons name={item.icon} size={22} color={colors.text} />
-                    <Text style={styles.label} numberOfLines={1}>{item.label}</Text>
+                    {!item.hideLabel && <Text style={styles.label} numberOfLines={1}>{item.label}</Text>}
                 </PressableScale>
             ))}
             <PressableScale

@@ -38,6 +38,10 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
     const deleteNode = useComponentNodeStore((s) => s.deleteNode);
     const addNode = useComponentNodeStore((s) => s.addNode);
     const aiLoading = useAiSuggestionStore((s) => s.aiLoading);
+    const canUndo = useComponentNodeStore((s) => s.past.length > 0);
+    const canRedo = useComponentNodeStore((s) => s.future.length > 0);
+    const undo = useComponentNodeStore((s) => s.undo);
+    const redo = useComponentNodeStore((s) => s.redo);
 
     // Selecting a component hands the space to its properties panel.
     useEffect(() => {
@@ -83,7 +87,8 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
 
     const toolbarItems = [
         { label: 'Add', icon: 'add' as const, onPress: toggleAddMenu, active: addMenuOpen },
-        { label: 'Preview', icon: 'play-outline' as const, onPress: () => { closeAll(); onPreview(); } },
+        { label: 'Undo', icon: 'arrow-undo-outline' as const, onPress: undo, disabled: !canUndo, hideLabel: true },
+        { label: 'Redo', icon: 'arrow-redo-outline' as const, onPress: redo, disabled: !canRedo, hideLabel: true },
         { label: 'Share', icon: 'share-social-outline' as const, onPress: () => { closeAll(); void fileActions.saveAndShare(); }, disabled: fileActions.isSaving },
         { label: 'Settings', icon: 'settings-outline' as const, onPress: () => showPanel('canvasSettings'), active: panel === 'canvasSettings' },
         { label: 'AI', icon: 'sparkles-outline' as const, onPress: () => { closeAll(); void useAiSuggestionStore.getState().fetchSuggestions(); }, disabled: aiLoading || fileActions.isSaving },
@@ -131,7 +136,8 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
 
             {!selectedID && panel === 'more' && (
                 <EditorPanel heightPct={30}>
-                    <EditorMorePanel fileActions={fileActions} onOpenTutorial={onOpenTutorial} />
+                    <EditorMorePanel fileActions={fileActions} onOpenTutorial={onOpenTutorial}
+                        onPreview={() => { closeAll(); onPreview(); }} />
                 </EditorPanel>
             )}
 

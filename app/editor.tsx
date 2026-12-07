@@ -20,7 +20,6 @@ import { colors } from '@/constants/theme';
 import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
 import { ScreenPreviewModal } from '@/components/editor/ScreenPreviewModal';
 import { ReorderIndicator } from '@/components/editor/ReorderIndicator';
-import { UndoRedoButtons } from '@/components/editor/UndoRedoButtons';
 import { FlexParentContext, ResizeTargetContext } from '@/renderer/gestureContext';
 import { ResizeHandle } from '@/renderer/ResizeHandle';
 import { flexMainAxis, innerFlexSpace } from '@/editor/flexSizing';
@@ -60,10 +59,8 @@ export default function EditorScreen() {
     return (
         <GestureHandlerRootView style={styles.container}>
             <BottomSheetModalProvider>
-                {/* Own row above the canvas, so the buttons never cover or block the work area. */}
-                <SafeAreaView edges={['top']} style={styles.topBar}>
-                    <UndoRedoButtons />
-                </SafeAreaView>
+                {/* Status-bar inset only, so the canvas starts below the status bar. */}
+                <SafeAreaView edges={['top']} style={styles.topBar} />
                 <ResizeTargetContext.Provider value={activeResizeTarget}>
                     <View ref={canvasRef} collapsable={false} onLayout={measureCanvas} style={styles.canvas}>
                         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => selectNode(null)} />

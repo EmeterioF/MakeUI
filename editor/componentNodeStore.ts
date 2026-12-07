@@ -67,6 +67,29 @@ const containerDirection = (container: ComponentNode | null, canvasDirection: Fl
         ? container.style.flexDirection ?? (readScrollFlag(container.style.horizontal) ? 'row' : 'column')
         : canvasDirection;
 
+// The View under the finger, except that the padding ring of the node's current parent counts as outside it.
+// A lone View stretches over the whole canvas, so without this there is no area left that means "sibling".
+// shortcut: padding 0 leaves no outside zone, so an unpadded parent still cannot be left by dragging.
+const resolveDropTarget = (
+    tree: ComponentNode[],
+    layoutBounds: Record<string, Rect>,
+    pageX: number,
+    pageY: number,
+    moving: ComponentNode,
+    currentParentId: string | null,
+): string | null => {
+    const targetId = findViewTargetAtPoint(tree, layoutBounds, pageX, pageY, collectDescendantIds(moving));
+    if (currentParentId === null || targetId !== currentParentId) return targetId;
+    const parent = findNode(tree, currentParentId);
+    const bounds = layoutBounds[currentParentId];
+    if (!parent || !bounds) return targetId;
+
+    const { padding = 0, paddingLeft = padding, paddingRight = padding, paddingTop = padding, paddingBottom = padding } = parent.style;
+    const insideContent = pageX >= bounds.x + paddingLeft && pageX <= bounds.x + bounds.width - paddingRight
+        && pageY >= bounds.y + paddingTop && pageY <= bounds.y + bounds.height - paddingBottom;
+    return insideContent ? targetId : findParentId(tree, currentParentId);
+};
+
 // One rule for every drop: the deepest View under the finger (or the root canvas when none), inside the canvas.
 // The finger is compared against absolute window positions, the same space as the measured layoutBounds.
 const dropPlanAtPoint = (
@@ -81,7 +104,7 @@ const dropPlanAtPoint = (
     if (!moving) return null;
 
     const currentParentId = findParentId(componentTree, id);
-    const targetId = findViewTargetAtPoint(componentTree, layoutBounds, pageX, pageY, collectDescendantIds(moving));
+    const targetId = resolveDropTarget(componentTree, layoutBounds, pageX, pageY, moving, currentParentId);
 
     if (targetId === currentParentId) {
         const location = findParentAndIndex(componentTree, id);
@@ -315,14 +338,9 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         const movingNode = findNode(componentTree, id);
         if (!movingNode) return null;
 
-        // Exclude the dragged node and everything under it.
-        // Without this, a node could be dropped into itself or one of its children,
-        // which would create a cycle in the tree.
-        const excludedIds = collectDescendantIds(movingNode);
-
         // Hit-test the finger against the latest measured rectangles and choose
         // the deepest matching View so nested containers win over outer wrappers.
-        const targetId = findViewTargetAtPoint(componentTree, layoutBounds, pageX, pageY, excludedIds);
+        const targetId = resolveDropTarget(componentTree, layoutBounds, pageX, pageY, movingNode, findParentId(componentTree, id));
         if (get().hoveredParentID !== targetId) {
             set({ hoveredParentID: targetId });
         }

@@ -336,6 +336,23 @@ describe('drag and drop', () => {
     expect(store.getState().componentTree[0].children).toEqual([])
   })
 
+  it('unnests a child dropped in the padding of a single view that fills the canvas', () => {
+    // A lone View stretches over the whole canvas, so its padding ring is the only "outside" left.
+    const outer = { ...view('outer', [text('label')]), style: { padding: 12 } }
+    store.setState({
+      componentTree: [outer],
+      canvasBounds: canvas,
+      layoutBounds: {
+        outer: { x: 0, y: 0, width: 300, height: 300 },
+        label: { x: 12, y: 12, width: 50, height: 20 },
+      },
+    })
+    // Bottom padding ring (the view ends at y=300, its padding starts at y=288): lands after the view.
+    expect(store.getState().moveNodeToPoint('label', 150, 295)).toBe(true)
+    expect(store.getState().componentTree.map((n) => n.id)).toEqual(['outer', 'label'])
+    expect(store.getState().componentTree[0].children).toEqual([])
+  })
+
   it('does nothing when released outside the canvas', () => {
     const tree = [text('a'), text('b')]
     store.setState({ componentTree: tree, canvasBounds: canvas, layoutBounds: stacked })
