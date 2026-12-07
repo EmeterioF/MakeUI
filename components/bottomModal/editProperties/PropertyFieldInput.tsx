@@ -32,7 +32,7 @@ export function PropertyFieldInput({ item, node, compact = false, value, onChang
         return (
             <NumericInput
                 label={item.label}
-                placeholder={item.hint}
+                placeholder={measurePlaceholder(item)}
                 showStepper={!compact}
                 value={value}
                 onChangeText={(text) => onChange(item.key, text, item.type)}
@@ -93,6 +93,15 @@ export function PropertyFieldInput({ item, node, compact = false, value, onChang
             />
         </View>
     );
+}
+
+// Keys that are ratios rather than lengths, so they get no unit.
+const UNITLESS_KEYS = new Set(['flex', 'flexGrow', 'flexShrink']);
+
+// Names the unit before the user types, e.g. "Auto px" or "0 px". Values are always pixels.
+function measurePlaceholder(item: PropertyField) {
+    if (UNITLESS_KEYS.has(item.key)) return item.hint;
+    return `${item.hint ?? '0'} px`;
 }
 
 function InputTypeField({ value, onChange }: { value: InputKind; onChange: (kind: InputKind) => void }) {

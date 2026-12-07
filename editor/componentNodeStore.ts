@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { findDropIndex, findViewTargetAtPoint, insertionLine, pointInRect, type FlowDirection } from '@/editor/componentNodeDropUtils';
 import {
-    appendChildToView,
     collectDescendantIds,
     deleteTreeById,
     extractNodeById,
@@ -12,7 +11,7 @@ import {
     updateTreeById,
     generateId
 } from '@/editor/componentNodeTreeUtils';
-import { CanvasConfig, CanvasState, ComponentNode, Rect, readScrollFlag } from '@/editor/componentNodeTypes';
+import { CanvasConfig, CanvasState, ComponentNode, HistorySnapshot, Rect, readScrollFlag } from '@/editor/componentNodeTypes';
 
 export type {
     CanvasConfig,
@@ -49,28 +48,53 @@ function cloneSubtree(node: ComponentNode): ComponentNode {
     };
 }
 
-// Where a drag at this point would put the node among its siblings. Null when the point is outside the node's container.
-const reorderTargetAtPoint = (
-    state: Pick<CanvasState, 'componentTree' | 'canvasConfig' | 'layoutBounds'>,
+type DropPlan = {
+    // The View the node would end up in; null is the root canvas.
+    parentId: string | null;
+    // True when the node stays in its current container and only changes order.
+    sameParent: boolean;
+    // Current position among its siblings (only meaningful when sameParent).
+    index: number;
+    // Position among the target container's children.
+    toIndex: number;
+    // Children of the target container, in layout order.
+    siblings: ComponentNode[];
+    direction: FlowDirection;
+};
+
+const containerDirection = (container: ComponentNode | null, canvasDirection: FlowDirection): FlowDirection =>
+    container
+        ? container.style.flexDirection ?? (readScrollFlag(container.style.horizontal) ? 'row' : 'column')
+        : canvasDirection;
+
+// One rule for every drop: the deepest View under the finger (or the root canvas when none), inside the canvas.
+// The finger is compared against absolute window positions, the same space as the measured layoutBounds.
+const dropPlanAtPoint = (
+    state: Pick<CanvasState, 'componentTree' | 'canvasConfig' | 'layoutBounds' | 'canvasBounds'>,
     id: string,
     pageX: number,
     pageY: number,
-) => {
-    const { componentTree, canvasConfig, layoutBounds } = state;
-    const location = findParentAndIndex(componentTree, id);
-    if (!location) return null;
-    const { parentId, index, siblings } = location;
+): DropPlan | null => {
+    const { componentTree, canvasConfig, layoutBounds, canvasBounds } = state;
+    if (!canvasBounds || !pointInRect(pageX, pageY, canvasBounds)) return null;
+    const moving = findNode(componentTree, id);
+    if (!moving) return null;
 
-    let direction: FlowDirection = canvasConfig.style.flexDirection;
-    if (parentId !== null) {
-        const parent = findNode(componentTree, parentId);
-        const bounds = layoutBounds[parentId];
-        if (!parent || !bounds || !pointInRect(pageX, pageY, bounds)) return null;
-        direction = parent.style.flexDirection ?? (readScrollFlag(parent.style.horizontal) ? 'row' : 'column');
+    const currentParentId = findParentId(componentTree, id);
+    const targetId = findViewTargetAtPoint(componentTree, layoutBounds, pageX, pageY, collectDescendantIds(moving));
+
+    if (targetId === currentParentId) {
+        const location = findParentAndIndex(componentTree, id);
+        if (!location) return null;
+        const direction = containerDirection(currentParentId === null ? null : findNode(componentTree, currentParentId), canvasConfig.style.flexDirection);
+        const toIndex = findDropIndex(location.siblings, layoutBounds, id, pageX, pageY, direction);
+        return { parentId: currentParentId, sameParent: true, index: location.index, toIndex, siblings: location.siblings, direction };
     }
 
-    const toIndex = findDropIndex(siblings, layoutBounds, id, pageX, pageY, direction);
-    return { parentId, index, siblings, direction, toIndex };
+    const container = targetId === null ? null : findNode(componentTree, targetId);
+    const siblings = container ? container.children ?? [] : componentTree;
+    const direction = containerDirection(container, canvasConfig.style.flexDirection);
+    return { parentId: targetId, sameParent: false, index: -1, toIndex: findDropIndex(siblings, layoutBounds, id, pageX, pageY, direction), siblings, direction };
 };
 
 export const useComponentNodeStore = create<CanvasState>((set, get) => ({
@@ -88,6 +112,12 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
     // Temporary "drop preview" highlight while dragging over a valid parent.
     hoveredParentID: null,
     reorderPreview: null,
+    past: [],
+    future: [],
+    // On-screen rectangle of the editing canvas. Drops outside it do nothing.
+    canvasBounds: null,
+    // Bumped to ask every node to measure itself again (nodes only re-measure on their own layout events).
+    measureRequest: 0,
     // Measured screen rectangles per node, used to detect drag/drop targets.
     layoutBounds: {},
     // Canvas (root container) layout config.
@@ -303,13 +333,21 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
     // container, because a drop there moves the node into that container instead.
     previewReorder: (id, pageX, pageY) => {
         const state = get();
-        const target = reorderTargetAtPoint(state, id, pageX, pageY);
-        const reorderPreview = target && target.toIndex !== target.index
-            && (state.hoveredParentID === null || state.hoveredParentID === target.parentId)
-            ? insertionLine(target.siblings, state.layoutBounds, id, target.toIndex, target.direction)
+        const plan = dropPlanAtPoint(state, id, pageX, pageY);
+        const reorderPreview = plan && (!plan.sameParent || plan.toIndex !== plan.index)
+            ? insertionLine(plan.siblings, state.layoutBounds, id, plan.toIndex, plan.direction)
             : null;
         if (reorderPreview || state.reorderPreview) set({ reorderPreview });
     },
+
+    setCanvasBounds: (rect) => {
+        const prev = get().canvasBounds;
+        if (!prev || prev.x !== rect.x || prev.y !== rect.y || prev.width !== rect.width || prev.height !== rect.height) {
+            set({ canvasBounds: rect });
+        }
+    },
+
+    requestMeasure: () => set((state) => ({ measureRequest: state.measureRequest + 1 })),
 
     // Clear drag/drop highlight state.
     clearDropTarget: () => {
@@ -317,71 +355,46 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         if (hoveredParentID !== null || reorderPreview !== null) set({ hoveredParentID: null, reorderPreview: null });
     },
 
-    // Finalize drag-drop reparenting:
-    // 1) validate move
-    // 2) remove node from old location
-    // 3) normalize style for new parent layout
-    // 4) append into new parent
-    dropNodeIntoParent: (id, parentId, _dx, _dy) => {
-        const { componentTree } = get();
+    // Drop at the finger's position (see dropPlanAtPoint). A move into another View is inserted at the release slot;
+    // a drop inside the current container only changes order. Nothing happens over the toolbar or outside the canvas.
+    moveNodeToPoint: (id, pageX, pageY) => {
+        const state = get();
+        const plan = dropPlanAtPoint(state, id, pageX, pageY);
+        if (!plan) return false;
 
-        // 1) Resolve both sides of the move from the current tree snapshot.
-        const movingNode = findNode(componentTree, id);
-        const parentNodeCandidate = findNode(componentTree, parentId);
-        if (!movingNode || !parentNodeCandidate || (parentNodeCandidate.type !== 'View' && parentNodeCandidate.type !== 'ScrollView')) return false;
+        if (plan.sameParent) {
+            if (plan.toIndex === plan.index) return false;
+            const reordered = [...plan.siblings];
+            const [moved] = reordered.splice(plan.index, 1);
+            reordered.splice(plan.toIndex, 0, moved);
+            set({
+                componentTree: plan.parentId === null
+                    ? reordered
+                    : updateTreeById(state.componentTree, plan.parentId, (parent) => ({ ...parent, children: reordered }))[0],
+                hoveredParentID: null,
+                reorderPreview: null,
+                measureRequest: state.measureRequest + 1,
+            });
+            return true;
+        }
 
-        //------------ FALLBACKS
+        // Take the node out first, then insert it into the target's children as they are without it.
+        const [withoutNode, extracted] = extractNodeById(state.componentTree, id);
+        if (!extracted) return false;
+        const target = plan.parentId === null ? null : findNode(withoutNode, plan.parentId);
+        if (plan.parentId !== null && (!target || (target.type !== 'View' && target.type !== 'ScrollView'))) return false;
 
-        // 2) Extra safety: never allow a node to become a child of its own subtree.
-        if (findNode([movingNode], parentId)) return false;
-
-        // 3) No-op if the node is already inside this parent.
-        const currentParent = findParentId(componentTree, id);
-        if (currentParent === parentId) return false;
-
-        //-------------TREE REPARENTING HAPPENS HERE
-
-        // 4) Remove the node from its old branch first so we can reinsert it cleanly.
-        const [treeWithoutNode, extractedNode, changed] = extractNodeById(componentTree, id);
-        if (!changed || !extractedNode) return false;
-
-        // 5) Re-read the target parent from the updated tree after extraction.
-        const parentAfter = findNode(treeWithoutNode, parentId);
-        if (!parentAfter || (parentAfter.type !== 'View' && parentAfter.type !== 'ScrollView')) return false;
-
-        // 6) Normalize style defaults for the new container's layout rules. it is to ensure that view always is flex
-        const parentLayoutMode = parentAfter.style.layoutMode ?? 'flex';
-        const adjustedNode = addNodeToCanvas(extractedNode, parentLayoutMode);
-
-        // 7) Append and commit the new tree in one store update.
-        const [nextTree, appended] = appendChildToView(treeWithoutNode, parentId, adjustedNode);
-        if (!appended) return false;
-
+        const adjusted = addNodeToCanvas(extracted, target?.style.layoutMode ?? 'flex');
+        const children = target ? target.children ?? [] : withoutNode;
+        const at = Math.min(plan.toIndex, children.length);
+        const nextChildren = [...children.slice(0, at), adjusted, ...children.slice(at)];
         set({
-            componentTree: nextTree,
+            componentTree: plan.parentId === null
+                ? nextChildren
+                : updateTreeById(withoutNode, plan.parentId, (parent) => ({ ...parent, children: nextChildren }))[0],
             hoveredParentID: null,
             reorderPreview: null,
-        });
-        return true;
-    },
-
-    // Drop inside the node's own container: change its order among its siblings.
-    // Nested containers only react while the finger is still inside them, so a drag that ends elsewhere does nothing.
-    reorderNodeAtPoint: (id, pageX, pageY) => {
-        const { componentTree } = get();
-        const target = reorderTargetAtPoint(get(), id, pageX, pageY);
-        if (!target || target.toIndex === target.index) return false;
-
-        const reordered = [...target.siblings];
-        const [moved] = reordered.splice(target.index, 1);
-        reordered.splice(target.toIndex, 0, moved);
-
-        set({
-            componentTree: target.parentId === null
-                ? reordered
-                : updateTreeById(componentTree, target.parentId, (parent) => ({ ...parent, children: reordered }))[0],
-            hoveredParentID: null,
-            reorderPreview: null,
+            measureRequest: state.measureRequest + 1,
         });
         return true;
     },
@@ -405,4 +418,87 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
     replaceTree: (newTree: ComponentNode[]) => {
         set({ componentTree: newTree, selectedID: null });
     },
+
+    undo: () => {
+        const state = get();
+        const step = state.past[state.past.length - 1];
+        if (!step) return;
+        lastChangeAt = 0;
+        applyingHistory = true;
+        try {
+            set({
+                ...restoreSnapshot(step, state),
+                past: state.past.slice(0, -1),
+                future: [snapshotOf(state), ...state.future],
+            });
+        } finally {
+            applyingHistory = false;
+        }
+    },
+
+    redo: () => {
+        const state = get();
+        const step = state.future[0];
+        if (!step) return;
+        lastChangeAt = 0;
+        applyingHistory = true;
+        try {
+            set({
+                ...restoreSnapshot(step, state),
+                past: [...state.past, snapshotOf(state)],
+                future: state.future.slice(1),
+            });
+        } finally {
+            applyingHistory = false;
+        }
+    },
 }));
+
+const HISTORY_LIMIT = 50;
+// Changes closer together than this count as one step, so typing a word or nudging a value is one undo.
+const MERGE_WINDOW_MS = 600;
+let lastChangeAt = 0;
+// Set while undo/redo applies a snapshot, so the subscriber below does not record it as a new edit.
+let applyingHistory = false;
+let previous = useComponentNodeStore.getState();
+
+const snapshotOf = (state: Pick<CanvasState, 'componentTree' | 'canvasConfig'>): HistorySnapshot => ({
+    componentTree: state.componentTree,
+    canvasConfig: state.canvasConfig,
+});
+
+// Puts a snapshot back and drops whatever no longer exists in it (selection, drop highlights).
+function restoreSnapshot(step: HistorySnapshot, state: CanvasState): Partial<CanvasState> {
+    return {
+        componentTree: step.componentTree,
+        canvasConfig: step.canvasConfig,
+        selectedID: state.selectedID && findNode(step.componentTree, state.selectedID) ? state.selectedID : null,
+        hoveredParentID: null,
+        reorderPreview: null,
+        measureRequest: state.measureRequest + 1,
+    };
+}
+
+// Every change to the tree or canvas settings is one history step, so no edit path has to opt in.
+// A new screen (fileSession changes) starts with an empty history.
+useComponentNodeStore.subscribe((state) => {
+    const before = previous;
+    previous = state;
+    if (applyingHistory) return;
+    if (state.componentTree === before.componentTree && state.canvasConfig === before.canvasConfig) return;
+
+    const now = Date.now();
+    if (state.fileSession !== before.fileSession) {
+        lastChangeAt = now;
+        useComponentNodeStore.setState({ past: [], future: [] });
+        return;
+    }
+
+    const merge = now - lastChangeAt < MERGE_WINDOW_MS;
+    lastChangeAt = now;
+    if (merge) return;
+    useComponentNodeStore.setState({
+        past: [...useComponentNodeStore.getState().past, snapshotOf(before)].slice(-HISTORY_LIMIT),
+        future: [],
+    });
+});

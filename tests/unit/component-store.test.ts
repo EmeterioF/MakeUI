@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentNode } from '@/editor/componentNodeTypes'
 import { useComponentNodeStore } from '@/editor/componentNodeStore'
 import { getFlexSizingContext, getSizeMode, resizeHandlePosition, resolvePreferredSize, sizeModeStyle } from '@/editor/flexSizing'
@@ -270,6 +270,13 @@ describe('updateNodeLayout', () => {
   })
 })
 
+const canvas = { x: 0, y: 0, width: 400, height: 400 }
+const stacked = {
+  a: { x: 0, y: 0, width: 300, height: 100 },
+  b: { x: 0, y: 100, width: 300, height: 100 },
+  c: { x: 0, y: 200, width: 300, height: 100 },
+}
+
 describe('drag and drop', () => {
   const tree = [view('outer', [view('inner'), text('label')])]
 
@@ -298,92 +305,66 @@ describe('drag and drop', () => {
     expect(store.getState()).toBe(before)
   })
 
-  it('dropNodeIntoParent reparents a node', () => {
-    store.setState({ componentTree: tree })
-    const moved = store.getState().dropNodeIntoParent('label', 'inner', 0, 0)
-    expect(moved).toBe(true)
+  it('moves a node into the View under the finger', () => {
+    const tree = [view('outer', [view('inner'), text('label')])]
+    store.setState({
+      componentTree: tree,
+      canvasBounds: canvas,
+      layoutBounds: {
+        outer: { x: 0, y: 0, width: 300, height: 300 },
+        inner: { x: 0, y: 0, width: 100, height: 100 },
+        label: { x: 150, y: 150, width: 50, height: 50 },
+      },
+    })
+    expect(store.getState().moveNodeToPoint('label', 10, 10)).toBe(true)
     const inner = store.getState().componentTree[0].children![0]
     expect(inner.children?.map((n) => n.id)).toEqual(['label'])
   })
 
-  it('refuses to drop a node into its own descendant', () => {
-    store.setState({ componentTree: tree })
-    expect(store.getState().dropNodeIntoParent('inner', 'inner', 0, 0)).toBe(false)
+  it('moves a child back out onto the canvas at the release slot', () => {
+    store.setState({
+      componentTree: [view('outer', [text('label')]), text('other')],
+      canvasBounds: canvas,
+      layoutBounds: {
+        outer: { x: 0, y: 0, width: 100, height: 100 },
+        label: { x: 0, y: 0, width: 50, height: 50 },
+        other: { x: 200, y: 200, width: 50, height: 50 },
+      },
+    })
+    expect(store.getState().moveNodeToPoint('label', 250, 250)).toBe(true)
+    expect(store.getState().componentTree.map((n) => n.id)).toEqual(['outer', 'other', 'label'])
+    expect(store.getState().componentTree[0].children).toEqual([])
   })
 
-  it('refuses a no-op move into the current parent', () => {
-    store.setState({ componentTree: tree })
-    expect(store.getState().dropNodeIntoParent('inner', 'outer', 0, 0)).toBe(false)
+  it('does nothing when released outside the canvas', () => {
+    const tree = [text('a'), text('b')]
+    store.setState({ componentTree: tree, canvasBounds: canvas, layoutBounds: stacked })
+    expect(store.getState().moveNodeToPoint('a', 500, 500)).toBe(false)
+    expect(store.getState().componentTree).toBe(tree)
   })
 
-  it('refuses to drop into a non-container node', () => {
-    store.setState({ componentTree: [view('outer', [text('label')]), text('target')] })
-    expect(store.getState().dropNodeIntoParent('label', 'target', 0, 0)).toBe(false)
+  it('refuses to nest a node into its own descendant', () => {
+    const tree = [view('outer', [view('inner')])]
+    store.setState({
+      componentTree: tree,
+      canvasBounds: canvas,
+      layoutBounds: { outer: { x: 0, y: 0, width: 300, height: 300 }, inner: { x: 0, y: 0, width: 100, height: 100 } },
+    })
+    expect(store.getState().moveNodeToPoint('outer', 10, 10)).toBe(false)
+    expect(store.getState().componentTree).toBe(tree)
   })
 
-  it('refuses unknown ids', () => {
-    store.setState({ componentTree: tree })
-    expect(store.getState().dropNodeIntoParent('ghost', 'outer', 0, 0)).toBe(false)
-    expect(store.getState().dropNodeIntoParent('label', 'ghost', 0, 0)).toBe(false)
-  })
-
-  it('clears the hover highlight after a successful drop', () => {
-    store.setState({ componentTree: tree, hoveredParentID: 'inner' })
-    store.getState().dropNodeIntoParent('label', 'inner', 0, 0)
-    expect(store.getState().hoveredParentID).toBeNull()
-  })
-})
-
-describe('previewReorder', () => {
-  const stacked = {
-    a: { x: 0, y: 0, width: 300, height: 100 },
-    b: { x: 0, y: 100, width: 300, height: 100 },
-    c: { x: 0, y: 200, width: 300, height: 100 },
-  }
-
-  it('draws the bar above the first sibling when dragged to the top', () => {
-    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked })
-    store.getState().previewReorder('c', 10, 10)
-    expect(store.getState().reorderPreview).toEqual({ x: 0, y: -1.5, width: 300, height: 3 })
-  })
-
-  it('draws the bar between the two siblings it would sit between', () => {
-    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked })
-    store.getState().previewReorder('a', 10, 160)
-    expect(store.getState().reorderPreview).toEqual({ x: 0, y: 198.5, width: 300, height: 3 })
-  })
-
-  it('hides the bar when the node stays in its own slot', () => {
-    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked, reorderPreview: null })
-    store.getState().previewReorder('b', 10, 150)
-    expect(store.getState().reorderPreview).toBeNull()
-  })
-
-  it('hides the bar while the finger is over another container', () => {
-    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked, hoveredParentID: 'other' })
-    store.getState().previewReorder('c', 10, 10)
-    expect(store.getState().reorderPreview).toBeNull()
-  })
-})
-
-describe('reorderNodeAtPoint', () => {
-  const stacked = {
-    a: { x: 0, y: 0, width: 300, height: 100 },
-    b: { x: 0, y: 100, width: 300, height: 100 },
-    c: { x: 0, y: 200, width: 300, height: 100 },
-  }
-
-  it('moves a root node to the position under the finger', () => {
-    store.setState({ componentTree: [text('a'), text('b'), text('c')], layoutBounds: stacked })
-    expect(store.getState().reorderNodeAtPoint('c', 10, 10)).toBe(true)
+  it('reorders siblings to the position under the finger', () => {
+    store.setState({ componentTree: [text('a'), text('b'), text('c')], canvasBounds: canvas, layoutBounds: stacked })
+    expect(store.getState().moveNodeToPoint('c', 10, 10)).toBe(true)
     expect(store.getState().componentTree.map((n) => n.id)).toEqual(['c', 'a', 'b'])
     expect(store.getState().selectedID).toBeNull()
   })
 
   it('does nothing when the node stays in its own slot', () => {
     const tree = [text('a'), text('b'), text('c')]
-    store.setState({ componentTree: tree, layoutBounds: stacked })
-    expect(store.getState().reorderNodeAtPoint('b', 10, 150)).toBe(false)
+    store.setState({ componentTree: tree, canvasBounds: canvas, layoutBounds: stacked })
+    expect(store.getState().moveNodeToPoint('b', 10, 150)).toBe(false)
     expect(store.getState().componentTree).toBe(tree)
   })
 
@@ -395,24 +376,60 @@ describe('reorderNodeAtPoint', () => {
       c: { x: 200, y: 0, width: 100, height: 100 },
     }
     const box = { ...view('box', [text('a'), text('b'), text('c')]), style: { flexDirection: 'row' as const } }
-    store.setState({ componentTree: [box], layoutBounds: bounds })
-    expect(store.getState().reorderNodeAtPoint('a', 290, 50)).toBe(true)
+    store.setState({ componentTree: [box], canvasBounds: canvas, layoutBounds: bounds })
+    expect(store.getState().moveNodeToPoint('a', 290, 50)).toBe(true)
     expect(store.getState().componentTree[0].children?.map((n) => n.id)).toEqual(['b', 'c', 'a'])
   })
 
-  it('ignores a drop outside the nested view that holds the node', () => {
-    const tree = [view('box', [text('a'), text('b')])]
+  it('clears the hover highlight after a successful move', () => {
     store.setState({
-      componentTree: tree,
-      layoutBounds: { box: { x: 0, y: 0, width: 100, height: 100 }, a: { x: 0, y: 0, width: 100, height: 50 }, b: { x: 0, y: 50, width: 100, height: 50 } },
+      componentTree: [view('outer', [view('inner')]), text('label')],
+      canvasBounds: canvas,
+      hoveredParentID: 'inner',
+      layoutBounds: { outer: { x: 0, y: 0, width: 300, height: 300 }, inner: { x: 0, y: 0, width: 100, height: 100 }, label: { x: 0, y: 0, width: 10, height: 10 } },
     })
-    expect(store.getState().reorderNodeAtPoint('a', 500, 500)).toBe(false)
-    expect(store.getState().componentTree).toBe(tree)
+    store.getState().moveNodeToPoint('label', 10, 10)
+    expect(store.getState().hoveredParentID).toBeNull()
   })
 
   it('refuses unknown ids', () => {
-    store.setState({ componentTree: [text('a')], layoutBounds: stacked })
-    expect(store.getState().reorderNodeAtPoint('ghost', 10, 10)).toBe(false)
+    store.setState({ componentTree: [text('a')], canvasBounds: canvas, layoutBounds: stacked })
+    expect(store.getState().moveNodeToPoint('ghost', 10, 10)).toBe(false)
+  })
+})
+
+describe('previewReorder', () => {
+  it('draws the bar above the first sibling when dragged to the top', () => {
+    store.setState({ componentTree: [text('a'), text('b'), text('c')], canvasBounds: canvas, layoutBounds: stacked })
+    store.getState().previewReorder('c', 10, 10)
+    expect(store.getState().reorderPreview).toEqual({ x: 0, y: -1.5, width: 300, height: 3 })
+  })
+
+  it('draws the bar between the two siblings it would sit between', () => {
+    store.setState({ componentTree: [text('a'), text('b'), text('c')], canvasBounds: canvas, layoutBounds: stacked })
+    store.getState().previewReorder('a', 10, 160)
+    expect(store.getState().reorderPreview).toEqual({ x: 0, y: 198.5, width: 300, height: 3 })
+  })
+
+  it('hides the bar when the node stays in its own slot', () => {
+    store.setState({ componentTree: [text('a'), text('b'), text('c')], canvasBounds: canvas, layoutBounds: stacked })
+    store.getState().previewReorder('b', 10, 150)
+    expect(store.getState().reorderPreview).toBeNull()
+  })
+
+  it('draws the bar inside the View under the finger when moving into it', () => {
+    store.setState({
+      componentTree: [view('box', [text('a'), text('b')]), text('c')],
+      canvasBounds: canvas,
+      layoutBounds: {
+        box: { x: 0, y: 0, width: 300, height: 100 },
+        a: { x: 0, y: 0, width: 300, height: 50 },
+        b: { x: 0, y: 50, width: 300, height: 50 },
+        c: { x: 0, y: 200, width: 50, height: 50 },
+      },
+    })
+    store.getState().previewReorder('c', 10, 60)
+    expect(store.getState().reorderPreview).toEqual({ x: 0, y: 48.5, width: 300, height: 3 })
   })
 })
 
@@ -432,5 +449,92 @@ describe('replaceTree', () => {
     store.getState().replaceTree([text('b')])
     expect(store.getState().componentTree.map((n) => n.id)).toEqual(['b'])
     expect(store.getState().selectedID).toBeNull()
+  })
+})
+
+describe('undo and redo', () => {
+  // Edits this far apart are separate steps; closer ones merge (see MERGE_WINDOW_MS in the store).
+  const pause = () => vi.advanceTimersByTime(5000)
+  const ids = (nodes: ComponentNode[]) => nodes.map((n) => n.id)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(Date.now())
+    store.setState({ past: [], future: [] })
+  })
+
+  it('steps back and forward through edits', () => {
+    pause()
+    store.setState({ componentTree: [text('a')] })
+    pause()
+    store.setState({ componentTree: [text('a'), text('b')] })
+
+    store.getState().undo()
+    expect(ids(store.getState().componentTree)).toEqual(['a'])
+    store.getState().undo()
+    expect(store.getState().componentTree).toEqual([])
+    store.getState().redo()
+    expect(ids(store.getState().componentTree)).toEqual(['a'])
+    store.getState().redo()
+    expect(ids(store.getState().componentTree)).toEqual(['a', 'b'])
+    vi.useRealTimers()
+  })
+
+  it('merges quick successive changes into one step', () => {
+    pause()
+    store.setState({ componentTree: [text('a')] })
+    vi.advanceTimersByTime(200)
+    store.setState({ componentTree: [text('a'), text('b')] })
+    vi.advanceTimersByTime(200)
+    store.setState({ componentTree: [text('a'), text('b'), text('c')] })
+
+    expect(store.getState().past).toHaveLength(1)
+    store.getState().undo()
+    expect(store.getState().componentTree).toEqual([])
+    vi.useRealTimers()
+  })
+
+  it('clears redo history when a new edit is made', () => {
+    pause()
+    store.setState({ componentTree: [text('a')] })
+    pause()
+    store.setState({ componentTree: [text('a'), text('b')] })
+    store.getState().undo()
+    expect(store.getState().future).toHaveLength(1)
+
+    pause()
+    store.setState({ componentTree: [text('c')] })
+    expect(store.getState().future).toHaveLength(0)
+    store.getState().redo()
+    expect(ids(store.getState().componentTree)).toEqual(['c'])
+    vi.useRealTimers()
+  })
+
+  it('does nothing when there is nothing to undo', () => {
+    const tree = store.getState().componentTree
+    store.getState().undo()
+    expect(store.getState().componentTree).toBe(tree)
+    vi.useRealTimers()
+  })
+
+  it('drops the selection when the selected node is gone after undo', () => {
+    pause()
+    store.setState({ componentTree: [text('a')] })
+    pause()
+    store.setState({ componentTree: [text('a'), text('b')], selectedID: 'b' })
+    store.getState().undo()
+    expect(store.getState().selectedID).toBeNull()
+    vi.useRealTimers()
+  })
+
+  it('starts a fresh history when another screen opens', () => {
+    pause()
+    store.setState({ componentTree: [text('a')] })
+    expect(store.getState().past).toHaveLength(1)
+
+    store.setState({ fileSession: store.getState().fileSession + 1, componentTree: [text('x')] })
+    expect(store.getState().past).toHaveLength(0)
+    expect(store.getState().future).toHaveLength(0)
+    vi.useRealTimers()
   })
 })

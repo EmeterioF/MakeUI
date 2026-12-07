@@ -127,6 +127,8 @@ export interface CanvasConfig {
     };
 }
 
+export type HistorySnapshot = { componentTree: ComponentNode[]; canvasConfig: CanvasConfig };
+
 export interface CanvasState {
     fileSession: number;
     currentFileId: number | null;
@@ -137,6 +139,11 @@ export interface CanvasState {
     hoveredParentID: string | null;
     // On-screen bar showing where a dragged node will land among its siblings; null when no reorder would happen.
     reorderPreview: Rect | null;
+    // Undo/redo history for the open screen. Each entry is the tree and canvas settings before or after a step.
+    past: HistorySnapshot[];
+    future: HistorySnapshot[];
+    canvasBounds: Rect | null;
+    measureRequest: number;
     // Absolute on-screen rectangles keyed by node id.
     // Drag preview uses these measurements to decide which View is under the finger.
     layoutBounds: Record<string, Rect>;
@@ -167,10 +174,12 @@ export interface CanvasState {
     // Shows where the node would land among its siblings at this point, or hides the bar.
     previewReorder: (id: string, pageX: number, pageY: number) => void;
     clearDropTarget: () => void;
-    // Moves an existing node into a different View parent.
-    dropNodeIntoParent: (id: string, parentId: string, dx: number, dy: number) => boolean;
-    // Moves a node to a new position among its siblings, based on where the finger was released.
-    reorderNodeAtPoint: (id: string, pageX: number, pageY: number) => boolean;
+    // Places the node where the finger was released: inside a View, on the canvas, or in its order among siblings.
+    moveNodeToPoint: (id: string, pageX: number, pageY: number) => boolean;
+    setCanvasBounds: (rect: Rect) => void;
+    requestMeasure: () => void;
+    undo: () => void;
+    redo: () => void;
     updateCanvasConfig: (updates: { layoutMode?: LayoutMode; style?: Partial<CanvasConfig['style']> }) => void;
     replaceTree: (newTree: ComponentNode[]) => void;
 }

@@ -19,10 +19,10 @@ import { colors } from '@/constants/theme';
 import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
 import { ScreenPreviewModal } from '@/components/editor/ScreenPreviewModal';
 import { ReorderIndicator } from '@/components/editor/ReorderIndicator';
+import { UndoRedoButtons } from '@/components/editor/UndoRedoButtons';
 import { FlexParentContext, ResizeTargetContext } from '@/renderer/gestureContext';
 import { ResizeHandle } from '@/renderer/ResizeHandle';
 import { flexMainAxis, innerFlexSpace } from '@/editor/flexSizing';
-import type { Rect } from '@/editor/componentNodeTypes';
 
 export default function EditorScreen() {
     const componentTree = useComponentNodeStore((s) => s.componentTree);
@@ -33,7 +33,8 @@ export default function EditorScreen() {
     const { visible: tutorialVisible, showTutorial, dismissTutorial } = useTutorial();
 
     const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
-    const [canvasBounds, setCanvasBounds] = useState<Rect>();
+    const canvasBounds = useComponentNodeStore((s) => s.canvasBounds);
+    const setCanvasBounds = useComponentNodeStore((s) => s.setCanvasBounds);
     const canvasRef = useRef<View>(null);
     const rootLayout = useMemo(() => ({ mainAxis: flexMainAxis(canvasConfig.style.flexDirection),
         ...(canvasSize.width > 0 && innerFlexSpace(canvasSize, canvasConfig.style)) }), [canvasConfig, canvasSize]);
@@ -68,6 +69,7 @@ export default function EditorScreen() {
                         </View>
                         {activeResizeTarget && canvasBounds && <ResizeHandle key={activeResizeTarget} id={activeResizeTarget} canvas={canvasBounds} />}
                         {canvasBounds && <ReorderIndicator canvas={canvasBounds} />}
+                        <UndoRedoButtons />
                     </View>
                 </ResizeTargetContext.Provider>
                 <BottomSheet onOpenTutorial={showTutorial} onPreview={() => setPreviewOpen(true)} fileActions={fileActions}

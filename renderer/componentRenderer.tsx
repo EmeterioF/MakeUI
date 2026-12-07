@@ -13,7 +13,6 @@ import { getNodeStyle } from '@/renderer/nodeStyles';
 import { TextInputNode } from '@/renderer/TextInputNode';
 import { ChoiceInputNode } from '@/renderer/ChoiceInputNode';
 import { useGesture } from '@/renderer/useGesture';
-import { MoveHandle } from '@/renderer/MoveHandle';
 import { usePreviewColor } from '@/renderer/usePreviewColor';
 
 type Props = {
@@ -47,7 +46,7 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
     const resizeTarget = useContext(ResizeTargetContext);
     const isResizing = resizeTarget === node.id;
     const parent = useContext(FlexParentContext);
-    const { gesture, gripGesture, refs, animatedStyle, layoutRef, measure } = useGesture(node, resizeTarget === null);
+    const { gesture, refs, animatedStyle, layoutRef, measure } = useGesture(node, resizeTarget === null);
     const ancestors = useGestureAncestorRefs();
     const childAncestors = useMemo(() => [...ancestors, ...refs], [ancestors, refs]);
     const draftSize = useResizeDraft((state) => isResizing && state.draft?.id === node.id ? state.draft.style : null);
@@ -58,6 +57,12 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
         const frame = requestAnimationFrame(measure);
         return () => cancelAnimationFrame(frame);
     }, [isResizing, measure, parent]);
+    // Drags and moves ask every node to measure again, since a moved or scrolled ancestor changes positions silently.
+    const measureRequest = useComponentNodeStore((state) => state.measureRequest);
+    useEffect(() => {
+        const frame = requestAnimationFrame(measure);
+        return () => cancelAnimationFrame(frame);
+    }, [measureRequest, measure]);
     const resolved = resolvePreferredSize(draftSize ? { ...node.style, ...draftSize } : node.style, parent.mainAxis, parent);
 
     return (
@@ -71,7 +76,6 @@ function InteractiveNode({ node }: { node: ComponentNode }) {
             >
                 <GestureAncestorContext.Provider value={childAncestors}>
                     <NodeContent node={node} interactive previewInputs={false} colorPreview={colorPreview} />
-                    {selected && resizeTarget === null && <MoveHandle gesture={gripGesture} />}
                     {(selected || dropTarget) && (
                         <View pointerEvents="none" style={[styles.outline, dropTarget && styles.dropOutline]} />
                     )}
