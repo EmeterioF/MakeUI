@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useComponentNodeStore } from '@/editor/componentNodeStore';
 import ComponentRenderer from '@/renderer/componentRenderer';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -18,6 +18,7 @@ import { preloadTutorialAssets } from '@/components/tutorial/preloadTutorialAsse
 import { colors } from '@/constants/theme';
 import { TOOLBAR_BOTTOM, TOOLBAR_HEIGHT } from '@/components/editor/EditorToolbar';
 import { ScreenPreviewModal } from '@/components/editor/ScreenPreviewModal';
+import { ZoomableCanvas } from '@/components/editor/ZoomableCanvas';
 import { FlexParentContext, ResizeTargetContext } from '@/renderer/gestureContext';
 import { ResizeHandle } from '@/renderer/ResizeHandle';
 import { flexMainAxis, innerFlexSpace } from '@/editor/flexSizing';
@@ -31,18 +32,15 @@ export default function EditorScreen() {
     const { aiLoading, aiError, showAiPreview, undoAvailable, undoApply, dismissUndo } = useAiSuggestionStore();
     const { visible: tutorialVisible, showTutorial, dismissTutorial } = useTutorial();
 
-    const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+    // The screen is laid out at the full window size and zoomed out to fit, like the exported screen.
+    const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+    const screen = useMemo(() => ({ width: screenWidth, height: screenHeight }), [screenWidth, screenHeight]);
     const [canvasBounds, setCanvasBounds] = useState<Rect>();
-    const canvasRef = useRef<View>(null);
     const rootLayout = useMemo(() => ({ mainAxis: flexMainAxis(canvasConfig.style.flexDirection),
-        ...(canvasSize.width > 0 && innerFlexSpace(canvasSize, canvasConfig.style)) }), [canvasConfig, canvasSize]);
+        ...innerFlexSpace(screen, canvasConfig.style) }), [canvasConfig, screen]);
     const [previewOpen, setPreviewOpen] = useState(false);
     const [resizeTarget, setResizeTarget] = useState<string | null>(null);
     const activeResizeTarget = resizeTarget === selectedID ? resizeTarget : null;
-    const measureCanvas = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
-        setCanvasSize((current) => current.width === width && current.height === height ? current : { width, height });
-        canvasRef.current?.measureInWindow((x, y, width, height) => setCanvasBounds({ x, y, width, height }));
-    };
     const dismissAiError = useCallback(() => useAiSuggestionStore.setState({ aiError: null }), []);
 
     const fileActions = useEditorFileActions();
@@ -58,20 +56,20 @@ export default function EditorScreen() {
         <GestureHandlerRootView style={styles.container}>
             <BottomSheetModalProvider>
                 <ResizeTargetContext.Provider value={activeResizeTarget}>
-                    <View ref={canvasRef} collapsable={false} onLayout={measureCanvas} style={styles.canvas}>
+                    <ZoomableCanvas frame={screen} onMeasure={setCanvasBounds} style={styles.canvas}
+                        overlay={activeResizeTarget && canvasBounds ? <ResizeHandle key={activeResizeTarget} id={activeResizeTarget} canvas={canvasBounds} /> : null}>
                         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => selectNode(null)} />
                         <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, canvasConfig.style]}>
                             <FlexParentContext.Provider value={rootLayout}>
                                 {componentTree.map((node) => <ComponentRenderer key={node.id} node={node} />)}
                             </FlexParentContext.Provider>
                         </View>
-                        {activeResizeTarget && canvasBounds && <ResizeHandle key={activeResizeTarget} id={activeResizeTarget} canvas={canvasBounds} />}
-                    </View>
+                    </ZoomableCanvas>
                 </ResizeTargetContext.Provider>
                 <BottomSheet onOpenTutorial={showTutorial} onPreview={() => setPreviewOpen(true)} fileActions={fileActions}
                     resizeTarget={activeResizeTarget} onResizeTargetChange={setResizeTarget} />
                 {previewOpen && <ScreenPreviewModal tree={componentTree} canvas={canvasConfig} onClose={() => setPreviewOpen(false)} />}
-                <AiPreviewOverlay canvasSize={canvasSize} />
+                <AiPreviewOverlay canvasSize={screen} />
                 <AiLoadingIndicator visible={aiLoading && !showAiPreview} />
                 <AiErrorToast message={showAiPreview ? null : aiError} onDismiss={dismissAiError} />
                 <AiUndoToast visible={undoAvailable} onUndo={undoApply} onDismiss={dismissUndo} />
@@ -87,9 +85,6 @@ const styles = StyleSheet.create({
         backgroundColor: colors.bg,
     },
     canvas: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-        overflow: 'hidden',
         // Stop just above the floating toolbar, the same offset the menus and toasts use.
         marginBottom: TOOLBAR_BOTTOM + TOOLBAR_HEIGHT + 8,
     },
