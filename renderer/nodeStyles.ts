@@ -41,7 +41,8 @@ export function getNodeStyle(node: ComponentNode) {
         box: boxStyle as ViewStyle,
         view: viewBoxStyle as ViewStyle,
         viewChildren: { flexGrow: 1, ...flexLayout } as ViewStyle,
-        scrollViewContent: flexLayout,
+        // Grow to the viewport so flex children (a View inside a ScrollView) fill the scroll area.
+        scrollViewContent: { ...flexLayout, flexGrow: 1 },
         text,
         button: [{ justifyContent: 'center', alignItems: 'stretch' }, boxStyle] as ViewStyle[],
         buttonLabel: [base.buttonLabel, { ...text, color: color ?? base.buttonLabel.color,

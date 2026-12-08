@@ -81,8 +81,9 @@ export function PropertyFieldInput({ item, node, compact = false, value, onChang
         );
     }
 
+    // Shares the row with the label; without flex the long text would take the label's width.
     return (
-        <View>
+        <View style={{ flex: 1, minWidth: 0 }}>
             <PropertyTextInput
                 accessibilityLabel={item.label}
                 value={value}
