@@ -1,4 +1,8 @@
+import type { ComponentProps } from 'react';
+import type { MaterialCommunityIcons } from '@expo/vector-icons';
 import { isChoiceInput, type ComponentType, type InputKind } from '@/editor/componentNodeTypes';
+
+type OptionIcon = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 export type PropertyFieldType = 'number' | 'color' | 'select' | 'toggle' | 'text' | 'imagePicker' | 'choiceOptions';
 
@@ -8,6 +12,8 @@ export type PropertyField = {
     type: PropertyFieldType;
     options?: string[];
     optionLabels?: Record<string, string>;
+    // Shows the options as an icon row, so every option is visible at once.
+    optionIcons?: Record<string, OptionIcon>;
     defaultValue?: string;
     searchTerms?: string;
     hint?: string;
@@ -57,7 +63,14 @@ const ARRANGE_CHILDREN: PropertyGroup = {
             defaultValue: 'column',
         },
         { label: 'Distribute children', description: 'Along the selected direction', key: 'justifyContent', type: 'select', options: ['flex-start', 'flex-end', 'center', 'space-between', 'space-around', 'space-evenly'], searchTerms: 'justify main axis alignment' },
-        { label: 'Align children', description: 'Across the selected direction', key: 'alignItems', type: 'select', options: ALIGN_ITEMS, searchTerms: 'cross axis alignment' },
+        {
+            label: 'Align children', description: 'Across the selected direction', key: 'alignItems', type: 'select', options: ALIGN_ITEMS, searchTerms: 'cross axis alignment',
+            optionLabels: { 'flex-start': 'Start', center: 'Center', 'flex-end': 'End', stretch: 'Stretch', baseline: 'Baseline' },
+            optionIcons: {
+                'flex-start': 'format-align-left', center: 'format-align-center', 'flex-end': 'format-align-right',
+                stretch: 'format-align-justify', baseline: 'format-text',
+            },
+        },
         { label: 'Gap between items', key: 'gap', type: 'number', hint: '0', searchTerms: 'space between children' },
     ],
 };

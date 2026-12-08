@@ -22,7 +22,8 @@ type ColorPickerInputProps = {
 
 export function ColorPickerInput({ value, node, field, onChange }: ColorPickerInputProps) {
     const [showPicker, setShowPicker] = useState(false);
-    const initialColor = value || '#FFFFFF';
+    // The picker only parses hex; rgba or empty values start from white.
+    const initialColor = /^#/.test(value) ? value : '#FFFFFF';
     const [hexLabel, setHexLabel] = useState(initialColor);
     const { height } = useWindowDimensions();
     const active = useRef(false);
@@ -97,7 +98,7 @@ export function ColorPickerInput({ value, node, field, onChange }: ColorPickerIn
                             </>}
 
                             <PressableScale accessibilityRole="button" style={[styles.buttonSecondary, { marginBottom: 8 }]}
-                                onPress={() => { onChange('transparent'); closePicker(); }}>
+                                onPress={() => { onChange('rgba(0, 0, 0, 0)'); closePicker(); }}>
                                 <Text style={styles.buttonText}>No background</Text>
                             </PressableScale>
                             <View style={styles.colorPickerActions}>

@@ -78,6 +78,25 @@ describe('canvas lifecycle', () => {
 })
 
 describe('addNode', () => {
+  it('adds inside the selected View and keeps it selected', () => {
+    const view = { type: 'View' as const, id: 'v1', x: 0, y: 0, style: {}, children: [] }
+    store.setState({ componentTree: [view], selectedID: 'v1' })
+    store.getState().addNode({ type: 'Text', x: 0, y: 0, style: {}, content: 'child' } as never)
+    const state = store.getState()
+    expect(state.componentTree).toHaveLength(1)
+    expect(state.componentTree[0].children).toHaveLength(1)
+    expect(state.componentTree[0].children?.[0].type).toBe('Text')
+    expect(state.selectedID).toBe('v1')
+  })
+
+  it('adds to the root when the selected node cannot have children', () => {
+    store.setState({ componentTree: [text('leaf')], selectedID: 'leaf' })
+    store.getState().addNode({ type: 'Text', x: 0, y: 0, style: {}, content: 'new' } as never)
+    expect(store.getState().componentTree).toHaveLength(2)
+    expect(store.getState().componentTree[0].children).toBeUndefined()
+    expect(store.getState().selectedID).toBeNull()
+  })
+
   it('assigns an id and appends the node without opening its properties', () => {
     store.setState({ componentTree: [text('existing')], selectedID: 'existing' })
     store.getState().addNode({ type: 'View', x: 0, y: 0, style: {}, children: [] })

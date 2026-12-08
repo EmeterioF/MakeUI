@@ -8,6 +8,7 @@ import {
     findParentId,
     findParentAndIndex,
     addNodeToCanvas,
+    appendChildToView,
     updateTreeById,
     generateId
 } from '@/editor/componentNodeTreeUtils';
@@ -201,11 +202,20 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         set({ selectedID: findParentId(get().componentTree, id) });
     },
 
-    // Add a new node to the root canvas.
-    // Nested insertion is handled separately by drag-drop reparenting.
+    // Add a new node inside the selected View/ScrollView, otherwise to the root canvas.
+    // The selection stays on a container so several children can be added in a row.
     addNode: (node) => {
-        const { componentTree, canvasConfig } = get();
+        const { componentTree, canvasConfig, selectedID } = get();
         const baseNode: ComponentNode = { ...node, id: generateId() };
+        const parent = findNode(componentTree, selectedID);
+        if (parent) {
+            const child = addNodeToCanvas(baseNode, parent.style.layoutMode ?? canvasConfig.layoutMode);
+            const [nextTree, changed] = appendChildToView(componentTree, parent.id, child);
+            if (changed) {
+                set({ componentTree: nextTree });
+                return;
+            }
+        }
         const newNode = addNodeToCanvas(baseNode, canvasConfig.layoutMode);
         set({ componentTree: [...componentTree, newNode], selectedID: null });
     },

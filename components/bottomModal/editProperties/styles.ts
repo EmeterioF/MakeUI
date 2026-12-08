@@ -408,7 +408,6 @@ export const editPropsStyles = StyleSheet.create({
         borderRadius: 12,
         marginTop: 6,
         overflow: 'hidden',
-        maxHeight: 200,
     },
     selectOption: {
         minHeight: 44,
@@ -422,6 +421,21 @@ export const editPropsStyles = StyleSheet.create({
     },
     selectOptionActive: {
         backgroundColor: colors.selected,
+    },
+    iconChoiceRow: {
+        flexDirection: 'row',
+        gap: 4,
+    },
+    iconChoice: {
+        width: 30,
+        height: 30,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.surface,
+    },
+    iconChoiceActive: {
+        backgroundColor: colors.text,
     },
     selectOptionText: {
         fontSize: 14,

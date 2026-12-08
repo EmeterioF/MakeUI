@@ -15,6 +15,7 @@ import BottomSheetContentEditProperties from '@/components/bottomModal/bottomShe
 import { ResizeBar } from '@/components/editor/ResizeBar';
 import { InputTypePicker } from '@/components/editor/InputTypePicker';
 import { isChoiceInput } from '@/editor/componentNodeTypes';
+import { findNode } from '@/editor/componentNodeTreeUtils';
 
 type Panel = 'canvasSettings' | 'more' | null;
 
@@ -33,6 +34,7 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
     const [propertiesExpanded, setPropertiesExpanded] = useState(false);
 
     const selectedID = useComponentNodeStore((s) => s.selectedID);
+    const selectedNodeType = useComponentNodeStore((s) => findNode(s.componentTree, s.selectedID)?.type);
     const selectNode = useComponentNodeStore((s) => s.selectNode);
     const duplicateNode = useComponentNodeStore((s) => s.duplicateNode);
     const deleteNode = useComponentNodeStore((s) => s.deleteNode);
@@ -65,7 +67,9 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
     };
 
     const toggleAddMenu = () => {
-        if (selectedID) selectNode(null);
+        // A selected View/ScrollView stays selected so the new component is added inside it.
+        const selectedIsContainer = selectedNodeType === 'View' || selectedNodeType === 'ScrollView';
+        if (selectedID && !selectedIsContainer) selectNode(null);
         setPanel(null);
         setAddMenuOpen((open) => !open);
     };
@@ -100,7 +104,6 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
 
     return (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-            {addMenuOpen && <AddComponentMenu items={addMenuItems} onClose={() => setAddMenuOpen(false)} />}
             {choosingInput && <InputTypePicker onClose={() => setChoosingInput(false)} onSelect={(inputKind) => {
                 setChoosingInput(false);
                 addAndClose({
@@ -140,6 +143,9 @@ export default function BottomSheet({ onOpenTutorial, onPreview, fileActions, re
                         onPreview={() => { closeAll(); onPreview(); }} />
                 </EditorPanel>
             )}
+
+            {/* Rendered after the panels so the add menu stays on top of a selected component's properties. */}
+            {addMenuOpen && <AddComponentMenu items={addMenuItems} onClose={() => setAddMenuOpen(false)} />}
 
             <EditorToolbar items={toolbarItems} onMore={() => showPanel('more')} />
         </View>

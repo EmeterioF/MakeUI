@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import { Switch, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { PropertyTextInput } from '@/components/bottomModal/editProperties/inputs/PropertyTextInput';
 import type { PropertyField, PropertyFieldType } from '@/components/bottomModal/editProperties';
 import { NumericInput } from '@/components/bottomModal/editProperties/inputs/NumericInput';
@@ -59,6 +61,11 @@ export function PropertyFieldInput({ item, node, compact = false, value, onChang
         );
     }
 
+    if (item.type === 'select' && item.optionIcons) {
+        return <IconChoiceInput label={item.label} value={value} options={item.options ?? []} icons={item.optionIcons}
+            optionLabels={item.optionLabels} onChange={(next) => onChange(item.key, next, item.type)} />;
+    }
+
     if (item.type === 'select') {
         return (
             <SelectInput
@@ -92,6 +99,31 @@ export function PropertyFieldInput({ item, node, compact = false, value, onChang
                 placeholder={item.hint ?? 'Enter text'}
                 placeholderTextColor={colors.textSecondary}
             />
+        </View>
+    );
+}
+
+// Every option as an icon button. Tapping the selected one again returns to the default.
+function IconChoiceInput({ label, value, options, icons, optionLabels, onChange }: {
+    label: string;
+    value: string;
+    options: string[];
+    icons: Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
+    optionLabels?: Record<string, string>;
+    onChange: (value: string) => void;
+}) {
+    return (
+        <View style={styles.iconChoiceRow} accessibilityRole="radiogroup">
+            {options.map((option) => {
+                const selected = value === option;
+                return (
+                    <PressableScale key={option} accessibilityRole="radio" accessibilityLabel={`${label}: ${optionLabels?.[option] ?? option}`}
+                        accessibilityState={{ checked: selected }} onPress={() => onChange(selected ? '' : option)}
+                        style={[styles.iconChoice, selected && styles.iconChoiceActive]}>
+                        <MaterialCommunityIcons name={icons[option]} size={18} color={selected ? colors.bg : colors.text} />
+                    </PressableScale>
+                );
+            })}
         </View>
     );
 }
