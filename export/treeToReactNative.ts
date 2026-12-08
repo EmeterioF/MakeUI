@@ -1,4 +1,4 @@
-import { getChoiceOptions, getInputBehavior, getTextInputStyles, isChoiceInput, readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
+import { getButtonLayoutStyle, getChoiceOptions, getInputBehavior, getTextInputStyles, isChoiceInput, readScrollFlag, type CanvasConfig, type ComponentNode, type ComponentStyle } from '@/editor/componentNodeTypes';
 import { childMainAxis, flexMainAxis, resolvePreferredSize, type Dimension } from '@/editor/flexSizing';
 
 type RenderResult = {
@@ -177,7 +177,8 @@ const renderNode = (sourceNode: ComponentNode, context: RenderContext, depth: nu
         context.usesTextInput = true;
         return renderTextInput(node, styleName, indent(depth));
     }
-    const entries = toStyleEntries(node.style, node.type);
+    const style = node.type === 'Button' ? { ...node.style, ...getButtonLayoutStyle(node.style) } : node.style;
+    const entries = toStyleEntries(style, node.type);
     const styleLines = styleBlock(styleName, entries);
     const styleAttr = entries.length ? ` style={styles.${styleName}}` : '';
     const pad = indent(depth);

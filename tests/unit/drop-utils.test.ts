@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentNode, Rect } from '@/editor/componentNodeTypes'
-import { findDropIndex, findViewTargetAtPoint } from '@/editor/componentNodeDropUtils'
+import { findDropIndex, findViewTargetAtPoint, insertionLine } from '@/editor/componentNodeDropUtils'
 
 const view = (id: string, children: ComponentNode[] = []): ComponentNode => ({
   id,
@@ -28,49 +28,56 @@ describe('findViewTargetAtPoint', () => {
   it('returns the only view under the point', () => {
     const tree = [view('outer')]
     const bounds = { outer: rect(0, 0, 300, 300) }
-    expect(findViewTargetAtPoint(tree, bounds, 10, 10, none)).toBe('outer')
+    expect(findViewTargetAtPoint(tree, bounds, 10, 10, none, 'column')).toBe('outer')
   })
 
   it('returns null when the point misses every view', () => {
     const tree = [view('outer')]
     const bounds = { outer: rect(0, 0, 100, 100) }
-    expect(findViewTargetAtPoint(tree, bounds, 500, 500, none)).toBeNull()
+    expect(findViewTargetAtPoint(tree, bounds, 500, 500, none, 'column')).toBeNull()
   })
 
   it('prefers the deeper nested view', () => {
     const tree = [view('outer', [view('inner')])]
     const bounds = { outer: rect(0, 0, 300, 300), inner: rect(0, 0, 300, 300) }
-    expect(findViewTargetAtPoint(tree, bounds, 50, 50, none)).toBe('inner')
+    expect(findViewTargetAtPoint(tree, bounds, 50, 50, none, 'column')).toBe('inner')
   })
 
   it('breaks a depth tie by choosing the smaller area', () => {
     const tree = [view('big'), view('small')]
     const bounds = { big: rect(0, 0, 300, 300), small: rect(0, 0, 100, 100) }
-    expect(findViewTargetAtPoint(tree, bounds, 20, 20, none)).toBe('small')
+    expect(findViewTargetAtPoint(tree, bounds, 50, 50, none, 'column')).toBe('small')
   })
 
   it('skips excluded ids and their subtree', () => {
     const tree = [view('outer', [view('dragged')])]
     const bounds = { outer: rect(0, 0, 300, 300), dragged: rect(0, 0, 300, 300) }
-    expect(findViewTargetAtPoint(tree, bounds, 50, 50, new Set(['dragged']))).toBe('outer')
+    expect(findViewTargetAtPoint(tree, bounds, 50, 50, new Set(['dragged']), 'column')).toBe('outer')
   })
 
   it('ignores non-container nodes', () => {
     const tree = [view('outer', [text('label')])]
     const bounds = { outer: rect(0, 0, 100, 100), label: rect(0, 0, 100, 100) }
-    expect(findViewTargetAtPoint(tree, bounds, 10, 10, none)).toBe('outer')
+    expect(findViewTargetAtPoint(tree, bounds, 10, 10, none, 'column')).toBe('outer')
   })
 
   it('ignores nodes with no measured bounds yet', () => {
     const tree = [view('a'), view('b')]
     const bounds = { a: rect(0, 0, 100, 100) }
-    expect(findViewTargetAtPoint(tree, bounds, 10, 10, none)).toBe('a')
+    expect(findViewTargetAtPoint(tree, bounds, 50, 50, none, 'column')).toBe('a')
   })
 
   it('treats the rect edges as inside', () => {
     const tree = [view('a')]
     const bounds = { a: rect(0, 0, 100, 100) }
-    expect(findViewTargetAtPoint(tree, bounds, 100, 100, none)).toBe('a')
+    expect(findViewTargetAtPoint(tree, bounds, 100, 100, none, 'column')).toBe('a')
+  })
+
+  it('leaves the center of a small container open for nesting', () => {
+    const tree = [view('a'), view('b')]
+    const bounds = { a: rect(0, 0, 16, 16), b: rect(16, 0, 16, 16) }
+    expect(findViewTargetAtPoint(tree, bounds, 8, 8, none, 'row')).toBe('a')
+    expect(findViewTargetAtPoint(tree, bounds, 15, 8, none, 'row')).toBeNull()
   })
 })
 
@@ -108,5 +115,10 @@ describe('findDropIndex', () => {
 
   it('ignores siblings that have not been measured yet', () => {
     expect(findDropIndex(items, { a: column.a }, 'c', 10, 290, 'column')).toBe(1)
+  })
+
+  it('draws the first insertion line at the leading edge of a reversed row', () => {
+    const reversed = { a: row.c, b: row.b, c: row.a }
+    expect(insertionLine(items, reversed, 'c', 0, 'row-reverse')).toEqual(rect(298.5, 0, 3, 100))
   })
 })

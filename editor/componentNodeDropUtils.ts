@@ -1,4 +1,4 @@
-import { ComponentNode, Rect } from '@/editor/componentNodeTypes';
+import { type ComponentNode, type Rect, readScrollFlag } from '@/editor/componentNodeTypes';
 
 export const pointInRect = (x: number, y: number, rect: Rect): boolean =>
     x >= rect.x &&
@@ -7,6 +7,20 @@ export const pointInRect = (x: number, y: number, rect: Rect): boolean =>
     y <= rect.y + rect.height;
 
 export type FlowDirection = 'row' | 'column' | 'row-reverse' | 'column-reverse';
+
+const SIBLING_EDGE_SIZE = 24;
+
+// Reserve both flow edges for sibling drops while keeping the middle available for nesting.
+const isSiblingEdge = (bounds: Rect, pageX: number, pageY: number, direction: FlowDirection) => {
+    const horizontal = direction.startsWith('row');
+    const offset = horizontal ? pageX - bounds.x : pageY - bounds.y;
+    const size = horizontal ? bounds.width : bounds.height;
+    const edgeSize = Math.min(SIBLING_EDGE_SIZE, size / 4);
+    return offset < edgeSize || size - offset < edgeSize;
+};
+
+export const containerDirection = (container: ComponentNode): FlowDirection =>
+    container.style.flexDirection ?? (readScrollFlag(container.style.horizontal) ? 'row' : 'column');
 
 // Where the dragged node should sit among its siblings once the finger lets go:
 // the number of other siblings whose centre lies before the finger along the layout direction.
@@ -50,8 +64,11 @@ export const insertionLine = (
         .map((sibling) => layoutBounds[sibling.id]);
     if (others.length === 0) return null;
 
-    const start = (rect: Rect) => (horizontal ? rect.x : rect.y);
-    const end = (rect: Rect) => (horizontal ? rect.x + rect.width : rect.y + rect.height);
+    const min = (rect: Rect) => (horizontal ? rect.x : rect.y);
+    const max = (rect: Rect) => (horizontal ? rect.x + rect.width : rect.y + rect.height);
+    const reversed = direction.endsWith('reverse');
+    const start = reversed ? max : min;
+    const end = reversed ? min : max;
     const prev = others[toIndex - 1];
     const next = others[toIndex];
     const at = prev && next ? (end(prev) + start(next)) / 2 : next ? start(next) : end(prev);
@@ -69,7 +86,8 @@ export const findViewTargetAtPoint = (
     layoutBounds: Record<string, Rect>,
     pageX: number,
     pageY: number,
-    excludedIds: Set<string>
+    excludedIds: Set<string>,
+    rootDirection: FlowDirection,
 ): string | null => {
     // We keep the "best" candidate instead of returning the first match because
     // several nested Views can overlap the same point.
@@ -80,7 +98,7 @@ export const findViewTargetAtPoint = (
     let bestDepth = -1;
     let bestArea = Number.POSITIVE_INFINITY;
 
-    const walk = (list: ComponentNode[], depth: number) => {
+    const walk = (list: ComponentNode[], depth: number, direction: FlowDirection) => {
         for (let i = list.length - 1; i >= 0; i -= 1) {
             const node = list[i];
 
@@ -89,6 +107,7 @@ export const findViewTargetAtPoint = (
 
             const bounds = layoutBounds[node.id];
             if ((node.type === 'View' || node.type === 'ScrollView') && bounds && pointInRect(pageX, pageY, bounds)) {
+                if (list.length > 1 && isSiblingEdge(bounds, pageX, pageY, direction)) continue;
                 const area = bounds.width * bounds.height;
                 if (depth > bestDepth || (depth === bestDepth && area < bestArea)) {
                     bestId = node.id;
@@ -98,11 +117,11 @@ export const findViewTargetAtPoint = (
             }
 
             if (node.children?.length) {
-                walk(node.children, depth + 1);
+                walk(node.children, depth + 1, containerDirection(node));
             }
         }
     };
 
-    walk(nodes, 0);
+    walk(nodes, 0, rootDirection);
     return bestId;
 };

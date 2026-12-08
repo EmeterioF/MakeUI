@@ -220,6 +220,16 @@ describe('generated screen: style props land on the right element', () => {
     expect(code).toMatch(/button1Label: \{[^}]*fontSize: 18,[^}]*fontWeight: '700',[^}]*textAlign: 'left',/)
   })
 
+  it('exports the canvas default button alignment and respects custom flex alignment', () => {
+    const code = generate([
+      { id: 'default', type: 'Button', x: 0, y: 0, style: {} },
+      { id: 'custom', type: 'Button', x: 0, y: 0, style: { justifyContent: 'flex-end', alignItems: 'flex-start' } },
+    ])
+    expect(code).toContain('<Pressable style={styles.button1}')
+    expect(code).toMatch(/button1: \{[^}]*justifyContent: 'center',[^}]*alignItems: 'stretch',/)
+    expect(code).toMatch(/button2: \{[^}]*justifyContent: 'flex-end',[^}]*alignItems: 'flex-start',/)
+  })
+
   it('exports old string-valued scroll flags as boolean props', () => {
     const oldStyle = { horizontal: 'false', bounces: 'true' } as unknown as ComponentNode['style']
     const code = generate([{ id: 's1', type: 'ScrollView', x: 0, y: 0, style: oldStyle }])

@@ -292,9 +292,10 @@ describe('drag and drop', () => {
   it('previewDropTarget highlights the view under the pointer', () => {
     store.setState({
       componentTree: tree,
+      canvasBounds: canvas,
       layoutBounds: { outer: { x: 0, y: 0, width: 300, height: 300 }, inner: { x: 0, y: 0, width: 100, height: 100 } },
     })
-    const target = store.getState().previewDropTarget('label', 10, 10)
+    const target = store.getState().previewDropTarget('label', 50, 50)
     expect(target).toBe('inner')
     expect(store.getState().hoveredParentID).toBe('inner')
   })
@@ -302,6 +303,7 @@ describe('drag and drop', () => {
   it('previewDropTarget never targets the dragged subtree', () => {
     store.setState({
       componentTree: tree,
+      canvasBounds: canvas,
       layoutBounds: { outer: { x: 0, y: 0, width: 300, height: 300 }, inner: { x: 0, y: 0, width: 300, height: 300 } },
     })
     expect(store.getState().previewDropTarget('inner', 10, 10)).toBe('outer')
@@ -325,7 +327,7 @@ describe('drag and drop', () => {
         label: { x: 150, y: 150, width: 50, height: 50 },
       },
     })
-    expect(store.getState().moveNodeToPoint('label', 10, 10)).toBe(true)
+    expect(store.getState().moveNodeToPoint('label', 50, 50)).toBe(true)
     const inner = store.getState().componentTree[0].children![0]
     expect(inner.children?.map((n) => n.id)).toEqual(['label'])
   })
@@ -424,22 +426,22 @@ describe('drag and drop', () => {
   })
 })
 
-describe('previewReorder', () => {
+describe('drop preview', () => {
   it('draws the bar above the first sibling when dragged to the top', () => {
     store.setState({ componentTree: [text('a'), text('b'), text('c')], canvasBounds: canvas, layoutBounds: stacked })
-    store.getState().previewReorder('c', 10, 10)
+    store.getState().previewDropTarget('c', 10, 10)
     expect(store.getState().reorderPreview).toEqual({ x: 0, y: -1.5, width: 300, height: 3 })
   })
 
   it('draws the bar between the two siblings it would sit between', () => {
     store.setState({ componentTree: [text('a'), text('b'), text('c')], canvasBounds: canvas, layoutBounds: stacked })
-    store.getState().previewReorder('a', 10, 160)
+    store.getState().previewDropTarget('a', 10, 160)
     expect(store.getState().reorderPreview).toEqual({ x: 0, y: 198.5, width: 300, height: 3 })
   })
 
   it('hides the bar when the node stays in its own slot', () => {
     store.setState({ componentTree: [text('a'), text('b'), text('c')], canvasBounds: canvas, layoutBounds: stacked })
-    store.getState().previewReorder('b', 10, 150)
+    store.getState().previewDropTarget('b', 10, 150)
     expect(store.getState().reorderPreview).toBeNull()
   })
 
@@ -454,8 +456,39 @@ describe('previewReorder', () => {
         c: { x: 0, y: 200, width: 50, height: 50 },
       },
     })
-    store.getState().previewReorder('c', 10, 60)
+    store.getState().previewDropTarget('c', 10, 60)
     expect(store.getState().reorderPreview).toEqual({ x: 0, y: 48.5, width: 300, height: 3 })
+  })
+
+  it('previews and places a node between touching containers from either edge', () => {
+    const tree = [view('a'), view('b'), text('c')]
+    for (const y of [80, 120]) {
+      store.setState({ componentTree: tree, canvasBounds: canvas, layoutBounds: stacked })
+      expect(store.getState().previewDropTarget('c', 100, y)).toBeNull()
+      expect(store.getState().reorderPreview).toEqual({ x: 0, y: 98.5, width: 300, height: 3 })
+      expect(store.getState().moveNodeToPoint('c', 100, y)).toBe(true)
+      expect(store.getState().componentTree.map((node) => node.id)).toEqual(['a', 'c', 'b'])
+    }
+  })
+
+  it('reserves the edges of nested row siblings and leaves their centers open for nesting', () => {
+    store.setState({
+      componentTree: [{ ...view('row', [view('a'), view('b'), text('c')]), style: { flexDirection: 'row' } }],
+      canvasBounds: canvas,
+      layoutBounds: {
+        row: { x: 0, y: 0, width: 300, height: 100 },
+        a: { x: 0, y: 0, width: 100, height: 100 },
+        b: { x: 100, y: 0, width: 100, height: 100 },
+        c: { x: 200, y: 0, width: 100, height: 100 },
+      },
+    })
+    expect(store.getState().previewDropTarget('c', 50, 50)).toBe('a')
+    expect(store.getState().hoveredParentID).toBe('a')
+    expect(store.getState().previewDropTarget('c', 116, 50)).toBe('row')
+    expect(store.getState().hoveredParentID).toBeNull()
+    expect(store.getState().reorderPreview).toEqual({ x: 98.5, y: 0, width: 3, height: 100 })
+    expect(store.getState().moveNodeToPoint('c', 116, 50)).toBe(true)
+    expect(store.getState().componentTree[0].children?.map((node) => node.id)).toEqual(['a', 'c', 'b'])
   })
 })
 

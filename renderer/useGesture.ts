@@ -53,9 +53,7 @@ export function useGesture(node: ComponentNode, moveEnabled: boolean) {
                 if (cancelled.current) return;
                 translateX.set(event.translationX);
                 translateY.set(event.translationY);
-                const store = useComponentNodeStore.getState();
-                store.previewDropTarget(node.id, event.absoluteX, event.absoluteY);
-                store.previewReorder(node.id, event.absoluteX, event.absoluteY);
+                useComponentNodeStore.getState().previewDropTarget(node.id, event.absoluteX, event.absoluteY);
             })
             .onEnd((event, success) => {
                 if (!success || cancelled.current) return;

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { findDropIndex, findViewTargetAtPoint, insertionLine, pointInRect, type FlowDirection } from '@/editor/componentNodeDropUtils';
+import { containerDirection, findDropIndex, findViewTargetAtPoint, insertionLine, pointInRect, type FlowDirection } from '@/editor/componentNodeDropUtils';
 import {
     collectDescendantIds,
     deleteTreeById,
@@ -12,7 +12,7 @@ import {
     updateTreeById,
     generateId
 } from '@/editor/componentNodeTreeUtils';
-import { CanvasConfig, CanvasState, ComponentNode, HistorySnapshot, Rect, readScrollFlag } from '@/editor/componentNodeTypes';
+import { CanvasConfig, CanvasState, ComponentNode, HistorySnapshot, Rect } from '@/editor/componentNodeTypes';
 
 export type {
     CanvasConfig,
@@ -63,14 +63,7 @@ type DropPlan = {
     direction: FlowDirection;
 };
 
-const containerDirection = (container: ComponentNode | null, canvasDirection: FlowDirection): FlowDirection =>
-    container
-        ? container.style.flexDirection ?? (readScrollFlag(container.style.horizontal) ? 'row' : 'column')
-        : canvasDirection;
-
-// The View under the finger, except that the padding ring of the node's current parent counts as outside it.
-// A lone View stretches over the whole canvas, so without this there is no area left that means "sibling".
-// shortcut: padding 0 leaves no outside zone, so an unpadded parent still cannot be left by dragging.
+// The current parent's padding also provides a way to move a child out of a lone, full-canvas View.
 const resolveDropTarget = (
     tree: ComponentNode[],
     layoutBounds: Record<string, Rect>,
@@ -78,8 +71,9 @@ const resolveDropTarget = (
     pageY: number,
     moving: ComponentNode,
     currentParentId: string | null,
+    rootDirection: FlowDirection,
 ): string | null => {
-    const targetId = findViewTargetAtPoint(tree, layoutBounds, pageX, pageY, collectDescendantIds(moving));
+    const targetId = findViewTargetAtPoint(tree, layoutBounds, pageX, pageY, collectDescendantIds(moving), rootDirection);
     if (currentParentId === null || targetId !== currentParentId) return targetId;
     const parent = findNode(tree, currentParentId);
     const bounds = layoutBounds[currentParentId];
@@ -91,8 +85,7 @@ const resolveDropTarget = (
     return insideContent ? targetId : findParentId(tree, currentParentId);
 };
 
-// One rule for every drop: the deepest View under the finger (or the root canvas when none), inside the canvas.
-// The finger is compared against absolute window positions, the same space as the measured layoutBounds.
+// Both drag feedback and release use the same window coordinates and drop rules.
 const dropPlanAtPoint = (
     state: Pick<CanvasState, 'componentTree' | 'canvasConfig' | 'layoutBounds' | 'canvasBounds'>,
     id: string,
@@ -105,19 +98,19 @@ const dropPlanAtPoint = (
     if (!moving) return null;
 
     const currentParentId = findParentId(componentTree, id);
-    const targetId = resolveDropTarget(componentTree, layoutBounds, pageX, pageY, moving, currentParentId);
+    const rootDirection = canvasConfig.style.flexDirection;
+    const targetId = resolveDropTarget(componentTree, layoutBounds, pageX, pageY, moving, currentParentId, rootDirection);
+    const container = targetId === null ? null : findNode(componentTree, targetId);
+    const direction = container ? containerDirection(container) : rootDirection;
 
     if (targetId === currentParentId) {
         const location = findParentAndIndex(componentTree, id);
         if (!location) return null;
-        const direction = containerDirection(currentParentId === null ? null : findNode(componentTree, currentParentId), canvasConfig.style.flexDirection);
         const toIndex = findDropIndex(location.siblings, layoutBounds, id, pageX, pageY, direction);
         return { parentId: currentParentId, sameParent: true, index: location.index, toIndex, siblings: location.siblings, direction };
     }
 
-    const container = targetId === null ? null : findNode(componentTree, targetId);
     const siblings = container ? container.children ?? [] : componentTree;
-    const direction = containerDirection(container, canvasConfig.style.flexDirection);
     return { parentId: targetId, sameParent: false, index: -1, toIndex: findDropIndex(siblings, layoutBounds, id, pageX, pageY, direction), siblings, direction };
 };
 
@@ -325,31 +318,19 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         });
     },
 
-    // During drag: find best View target under pointer and highlight it.
-    // We exclude the moving node and its descendants to prevent invalid self-nesting.
     previewDropTarget: (id, pageX, pageY) => {
-        const { componentTree, layoutBounds } = get();
-        const movingNode = findNode(componentTree, id);
-        if (!movingNode) return null;
-
-        // Hit-test the finger against the latest measured rectangles and choose
-        // the deepest matching View so nested containers win over outer wrappers.
-        const targetId = resolveDropTarget(componentTree, layoutBounds, pageX, pageY, movingNode, findParentId(componentTree, id));
-        if (get().hoveredParentID !== targetId) {
-            set({ hoveredParentID: targetId });
-        }
-        return targetId;
-    },
-
-    // During drag: show where the node would land among its siblings. Hidden while the finger is over another
-    // container, because a drop there moves the node into that container instead.
-    previewReorder: (id, pageX, pageY) => {
         const state = get();
         const plan = dropPlanAtPoint(state, id, pageX, pageY);
+        const hoveredParentID = plan && !plan.sameParent ? plan.parentId : null;
         const reorderPreview = plan && (!plan.sameParent || plan.toIndex !== plan.index)
             ? insertionLine(plan.siblings, state.layoutBounds, id, plan.toIndex, plan.direction)
             : null;
-        if (reorderPreview || state.reorderPreview) set({ reorderPreview });
+        const previous = state.reorderPreview;
+        const sameLine = reorderPreview === previous || (reorderPreview && previous
+            && reorderPreview.x === previous.x && reorderPreview.y === previous.y
+            && reorderPreview.width === previous.width && reorderPreview.height === previous.height);
+        if (hoveredParentID !== state.hoveredParentID || !sameLine) set({ hoveredParentID, reorderPreview });
+        return plan?.parentId ?? null;
     },
 
     setCanvasBounds: (rect) => {

@@ -100,6 +100,10 @@ export interface ComponentNode {
     children?: ComponentNode[];
 }
 
+export function getButtonLayoutStyle({ justifyContent = 'center', alignItems = 'stretch' }: ComponentStyle) {
+    return { justifyContent, alignItems };
+}
+
 export function getTextInputStyles(style: ComponentStyle) {
     const {
         color, fontSize, fontWeight, textAlign, padding, paddingTop, paddingRight, paddingBottom,
@@ -168,10 +172,8 @@ export interface CanvasState {
     deleteNode: (id: string | null) => void;
     editNode: (id: string, updates: Partial<Omit<ComponentNode, 'id'>>) => void;
     updateNodeLayout: (id: string, rect: Rect) => void;
-    // Returns the best candidate parent under the pointer during a drag.
+    // Previews the destination container and insertion slot during a drag.
     previewDropTarget: (id: string, pageX: number, pageY: number) => string | null;
-    // Shows where the node would land among its siblings at this point, or hides the bar.
-    previewReorder: (id: string, pageX: number, pageY: number) => void;
     clearDropTarget: () => void;
     // Places the node where the finger was released: inside a View, on the canvas, or in its order among siblings.
     moveNodeToPoint: (id: string, pageX: number, pageY: number) => boolean;
