@@ -120,16 +120,6 @@ describe('component actions', () => {
     expect(store.getState()).toBe(state)
   })
 
-  it('moves the selected node among its siblings without changing its parent or selection', () => {
-    store.setState({ componentTree: [view('parent', [text('a'), text('b')]), text('outside')], selectedID: 'b' })
-    store.getState().moveNodeBy('b', -1)
-    const state = store.getState()
-    expect(state.componentTree[0].children?.map(({ id }) => id)).toEqual(['b', 'a'])
-    expect(state.selectedID).toBe('b')
-    store.getState().moveNodeBy('b', -1)
-    expect(store.getState()).toBe(state)
-  })
-
   it('resizes a filled item in a row without changing its cross-axis sizing', () => {
     const filled = { ...view('filled'), style: { flex: 1, alignSelf: 'stretch' as const } }
     store.setState({ componentTree: [{ ...view('row', [filled]), style: { flexDirection: 'row-reverse' } }] })

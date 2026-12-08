@@ -228,22 +228,6 @@ export const useComponentNodeStore = create<CanvasState>((set, get) => ({
         });
     },
 
-    moveNodeBy: (id, offset) => {
-        set((state) => {
-            const location = findParentAndIndex(state.componentTree, id);
-            if (!location) return state;
-            const { parentId, index, siblings } = location;
-            const destination = index + offset;
-            if (destination < 0 || destination >= siblings.length) return state;
-
-            const reordered = [...siblings];
-            [reordered[index], reordered[destination]] = [reordered[destination], reordered[index]];
-            return { componentTree: parentId === null
-                ? reordered
-                : updateTreeById(state.componentTree, parentId, (parent) => ({ ...parent, children: reordered }))[0] };
-        });
-    },
-
     moveNodeOutOfParent: (id) => {
         set((state) => {
             const parentId = findParentId(state.componentTree, id);

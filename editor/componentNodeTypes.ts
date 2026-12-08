@@ -164,7 +164,6 @@ export interface CanvasState {
     selectParentNode: (id: string) => void;
     addNode: (node: Omit<ComponentNode, 'id'>) => void;
     duplicateNode: (id: string) => void;
-    moveNodeBy: (id: string, offset: -1 | 1) => void;
     moveNodeOutOfParent: (id: string) => void;
     deleteNode: (id: string | null) => void;
     editNode: (id: string, updates: Partial<Omit<ComponentNode, 'id'>>) => void;

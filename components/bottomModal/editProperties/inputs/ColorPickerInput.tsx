@@ -96,6 +96,10 @@ export function ColorPickerInput({ value, node, field, onChange }: ColorPickerIn
                                 </ColorPicker>
                             </>}
 
+                            <PressableScale accessibilityRole="button" style={[styles.buttonSecondary, { marginBottom: 8 }]}
+                                onPress={() => { onChange('transparent'); closePicker(); }}>
+                                <Text style={styles.buttonText}>No background</Text>
+                            </PressableScale>
                             <View style={styles.colorPickerActions}>
                                 <PressableScale accessibilityRole="button" style={styles.buttonSecondary} onPress={closePicker}>
                                     <Text style={styles.buttonText}>Cancel</Text>
